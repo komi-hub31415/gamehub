@@ -1,8 +1,121 @@
-<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>gamehub_optimized (全8作品ポータル)</title><style>*{box-sizing:border-box}body{margin:0;padding:24px;font:14px/1.5 system-ui,sans-serif;background:#0b1020;color:#e6edf7}h1{margin:0 0 6px;font-size:20px;color:#ffd36a}p{margin:0 0 18px;color:#93a4c3;font-size:13px}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}.c{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:10px;background:#141b30;border:1px solid #283352;color:inherit;text-decoration:none;transition:transform .12s,border-color .12s}.c:hover{transform:translateY(-2px);border-color:#ffd36a}.c b{font-size:14px;color:#f5f8ff}.c span{font-size:12px;color:#8ea1c4}</style></head><body><h1>gamehub_optimized (8作品)</h1><p>軽量化・実行時最適化済み単一HTML一式（合計 11,099,272 B / 10.59 MB）</p><div class="g"><a class="c" href="2D%E3%82%A2%E3%82%AF%E3%82%B7%E3%83%A7%E3%83%B3_%E3%83%AB%E3%83%BC%E3%83%B3%E3%82%A2%E3%83%BC%E3%83%81%E3%83%A3%E3%83%BC.html"><b>2Dアクション / ルーンアーチャー</b><span>228,575 B (0.22 MB)</span></a>
-<a class="c" href="3D%E3%82%A2%E3%82%AF%E3%82%B7%E3%83%A7%E3%83%B3ADV_AETHERIA_NEXUS.html"><b>3DアクションADV / AETHERIA / NEXUS</b><span>2,758,815 B (2.63 MB)</span></a>
-<a class="c" href="3D%E3%82%A2%E3%82%AF%E3%82%B7%E3%83%A7%E3%83%B3RPG_MAGION_SOVEREIGN.html"><b>3DアクションRPG / MAGION / SOVEREIGN</b><span>4,118,255 B (3.93 MB)</span></a>
-<a class="c" href="3D%E3%82%AA%E3%83%BC%E3%83%95%E3%82%9A%E3%83%B3%E3%83%AF%E3%83%BC%E3%83%AB%E3%83%88%E3%82%99_AstraFrontier.html"><b>3Dオープンワールド / AstraFrontier</b><span>1,354,444 B (1.29 MB)</span></a>
-<a class="c" href="3D%E3%82%BF%E3%82%99%E3%83%B3%E3%82%B7%E3%82%99%E3%83%A7%E3%83%B3RPG_ArcaneDepths.html"><b>3DダンジョンRPG / ArcaneDepths</b><span>355,616 B (0.34 MB)</span></a>
-<a class="c" href="%E3%82%B5%E3%83%8F%E3%82%99%E3%82%A4%E3%83%8F%E3%82%99%E3%83%BC_MAGION_SURVIVORS.html"><b>サバイバー / MAGION / SURVIVORS</b><span>771,263 B (0.74 MB)</span></a>
-<a class="c" href="%E3%82%BF%E3%83%AF%E3%83%BC%E3%83%86%E3%82%99%E3%82%A3%E3%83%95%E3%82%A7%E3%83%B3%E3%82%B9_%E6%B7%B1%E5%B1%A4%E9%98%B2%E8%A1%9B%E9%8C%B2.html"><b>タワーディフェンス / 深層防衛録</b><span>1,191,007 B (1.14 MB)</span></a>
-<a class="c" href="%E6%94%BE%E7%BD%AERPG_MAGION_CHRONICLE.html"><b>放置RPG / MAGION / CHRONICLE</b><span>321,297 B (0.31 MB)</span></a></div></body></html>
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>琉瑚のゲーム置き場（全17作品）</title>
+<meta name="description" content="ブラウザでそのまま遊べる単一HTMLゲーム集。スマホ・PC対応、インストール不要。">
+<style>
+  :root{--bg:#14100c;--panel:#221a12;--panel2:#2b2015;--ink:#f3e7d3;--muted:#c9b18c;--accent:#e0a458;--line:#4a3823}
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:radial-gradient(1200px 500px at 50% -10%,#3a2a16 0%,transparent 60%),linear-gradient(180deg,#191209 0%,var(--bg) 40%);color:var(--ink);font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif;line-height:1.6;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  header{max-width:1080px;margin:0 auto;padding:40px 20px 8px;text-align:center}
+  header .kicker{color:var(--accent);letter-spacing:.35em;font-size:12px;margin:0 0 6px}
+  header h1{margin:0;font-size:clamp(28px,6vw,44px);letter-spacing:.08em;font-family:"Hiragino Mincho ProN","Yu Mincho","MS PMincho",serif}
+  header p{color:var(--muted);margin:10px auto 0;max-width:640px;font-size:15px}
+  main{max-width:1080px;margin:0 auto;padding:24px 16px 48px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+  @media (max-width:380px){.grid{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+  .banner{height:104px;display:flex;align-items:center;justify-content:center;position:relative;font-family:"Hiragino Mincho ProN","Yu Mincho","MS PMincho",serif;font-size:52px;letter-spacing:.15em;color:rgba(255,244,220,.92);text-shadow:0 2px 10px rgba(0,0,0,.55)}
+  .banner::after{content:"";position:absolute;inset:0;background:radial-gradient(420px 120px at 50% 0%,rgba(255,255,255,.18),transparent 70%)}
+  .b-ranch{background:linear-gradient(135deg,#4a6b2f,#2c4423)}
+  .b-crystal{background:linear-gradient(135deg,#5b4a8a,#2e2450)}
+  .b-caravan{background:linear-gradient(135deg,#a06a2c,#5f3d17)}
+  .b-dig{background:linear-gradient(135deg,#7a4a21,#3d2510)}
+  .b-city{background:linear-gradient(135deg,#5d5a52,#2c2a26)}
+  .b-cave{background:linear-gradient(135deg,#2c5a6b,#16323d)}
+  .b-peace{background:linear-gradient(135deg,#8a9a5b,#4c5a30)}
+  .b-bokken{background:linear-gradient(135deg,#a34a4a,#5c2626)}
+  .b-diorama{background:linear-gradient(135deg,#3f7a5a,#1f4632)}
+  .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
+  .body h2{margin:0;font-size:20px;letter-spacing:.04em}
+  .genre{color:var(--accent);font-size:12px;letter-spacing:.12em;margin:0}
+  .desc{font-size:14px;margin:0;flex:1}
+  .meta{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 4px}
+  .chip{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 10px;background:rgba(0,0,0,.25)}
+  .play{display:block;text-align:center;text-decoration:none;font-weight:700;color:#241708;background:linear-gradient(180deg,#f0bc72,var(--accent));border-radius:10px;padding:12px 16px;min-height:48px;font-size:16px}
+  .play:active{filter:brightness(.92)}
+  .note{max-width:1080px;margin:0 auto;padding:0 20px 40px;color:var(--muted);font-size:13px;text-align:center}
+  footer{border-top:1px solid var(--line);padding:18px 20px 28px;text-align:center;color:var(--muted);font-size:13px}
+
+  h2.section{max-width:1080px;margin:8px auto 14px;padding:0 4px;font-size:22px;letter-spacing:.06em;color:var(--accent)}
+  .grid.old{grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr))}
+  .oldcard{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:10px;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);color:inherit;text-decoration:none;min-height:48px}
+  .oldcard:hover{border-color:var(--accent)}
+  .oldcard b{font-size:14px}
+  .oldcard span{font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <p class="kicker">BROWSER GAMES</p>
+  <h1>琉瑚のゲーム置き場</h1>
+  <p>インストール不要、ブラウザでそのまま遊べる単一HTMLゲーム集です。スマホの縦・横画面とPCに対応しています。セーブはこのサイトのブラウザ内に保存されます。</p>
+</header>
+<main>
+  <h2 class="section">新しいゲーム（9作品）</h2>
+  <div class="grid">
+<section class="card"><div class="banner b-ranch">牧場</div><div class="body">
+      <p class="genre">育成・配合・自動バトル</p><h2>魔物牧場バトル</h2>
+      <p class="desc">魔物を捕まえて育てて配合し、編成と作戦だけ決める大会の自動バトルで30日以内のSランク優勝を目指す育成ゲーム。</p>
+      <div class="meta"><span class="chip">約20〜40分</span><span class="chip">1.0MB</span><span class="chip">スマホ縦・横対応</span></div>
+      <a class="play" href="monster-ranch/">遊ぶ</a></div></section>
+<section class="card"><div class="banner b-crystal">水晶</div><div class="body">
+      <p class="genre">パーティ防衛アクション</p><h2>水晶防衛隊</h2>
+      <p class="desc">騎士・弓・魔法・僧侶の4人パーティで水晶を守る10ウェーブ防衛。隊長を切り替え、3択強化で編成を育てる。クリア後は無限モード。</p>
+      <div class="meta"><span class="chip">約10〜20分</span><span class="chip">1.8MB</span><span class="chip">スマホ縦・横対応</span></div>
+      <a class="play" href="crystal-defense/">遊ぶ</a></div></section>
+<section class="card"><div class="banner b-caravan">商隊</div><div class="body">
+      <p class="genre">交易ローグライト</p><h2>辺境商隊</h2>
+      <p class="desc">16地点を巡って相場で稼ぐ30日間の交易旅。隣町の価格情報、急行便、仲間のアクティブスキル、盗賊リスクと向き合って資産10,000Gを目指す。</p>
+      <div class="meta"><span class="chip">約30〜60分</span><span class="chip">0.45MB</span><span class="chip">スマホ縦・横対応</span></div>
+      <a class="play" href="frontier-caravan/">遊ぶ</a></div></section>
+<section class="card"><div class="banner b-dig">掘売</div><div class="body">
+      <p class="genre">採掘×経営ローグライト</p><h2>掘って売る店</h2>
+      <p class="desc">昼は地中を掘ってお宝を集め、夜は鑑定して値付けして売る。10日で借金5,000Gを返済する店経営。深く掘るほど儲かるが危険も増える。</p>
+      <div class="meta"><span class="chip">約20〜40分</span><span class="chip">0.50MB</span><span class="chip">スマホ縦・横対応</span></div>
+      <a class="play" href="dig-and-sell/">遊ぶ</a></div></section>
+<section class="card"><div class="banner b-city">崩壊</div><div class="body">
+      <p class="genre">リアルタイムアクションRPG</p><h2>崩壊都市サバイバルRPG</h2>
+      <p class="desc">廃墟の都市を探索し、オートエイムのリアルタイム戦闘で9体のボスを倒す。レベルアップ3択強化と深淵周回・無限ウェーブあり。</p>
+      <div class="meta"><span class="chip">約30〜60分</span><span class="chip">1.0MB</span><span class="chip">スマホ縦・横対応</span></div>
+      <a class="play" href="ruined-city/">遊ぶ</a></div></section>
+<section class="card"><div class="banner b-cave">洞窟</div><div class="body">
+      <p class="genre">試作・魔法アクション</p><h2>洞窟の戦闘 × 魔法使い</h2>
+      <p class="desc">洞窟を進みながら自動照準の魔法で戦う試作プロトタイプ。ゾーン探索とレベルアップの短編。</p>
+      <div class="meta"><span class="chip">約5〜10分</span><span class="chip">0.73MB</span><span class="chip">スマホ対応</span></div>
+      <a class="play" href="cave-mage/">遊ぶ</a></div></section>
+<section class="card"><div class="banner b-peace">平和</div><div class="body">
+      <p class="genre">試作・非戦闘スライス</p><h2>平和の訪問者</h2>
+      <p class="desc">戦わずに村を守る5分間の試作スライス。訪問者との関わりで結末が変わる小さな物語。</p>
+      <div class="meta"><span class="chip">約5分</span><span class="chip">25KB</span><span class="chip">スマホ対応</span></div>
+      <a class="play" href="peaceful-visitor/">遊ぶ</a></div></section>
+<section class="card"><div class="banner b-bokken">木刀</div><div class="body">
+      <p class="genre">スプライトデモ</p><h2>木刀少女スプライトデモ</h2>
+      <p class="desc">木刀少女の汎用アクション28シーケンス・180フレームを再生できるアニメーション見本。ゲーム素材の動き確認用。</p>
+      <div class="meta"><span class="chip">見本</span><span class="chip">0.77MB</span><span class="chip">スマホ対応</span></div>
+      <a class="play" href="bokken-girl/">見る</a></div></section>
+<section class="card"><div class="banner b-diorama">村</div><div class="body">
+      <p class="genre">HD-2Dジオラマ</p><h2>HD-2Dジオラマ ― ミドリ村</h2>
+      <p class="desc">ドット絵スプライトを3D空間に置いたHD-2D風ジオラマ。視点を回して村の景色を眺める展示作品。</p>
+      <div class="meta"><span class="chip">展示</span><span class="chip">0.82MB</span><span class="chip">スマホ対応</span></div>
+      <a class="play" href="hd2d-diorama/">見る</a></div></section>
+  </div>
+  <h2 class="section" style="margin-top:36px">これまでの作品（8作品）</h2>
+  <div class="grid old">
+<a class="oldcard" href="2D%E3%82%A2%E3%82%AF%E3%82%B7%E3%83%A7%E3%83%B3_%E3%83%AB%E3%83%BC%E3%83%B3%E3%82%A2%E3%83%BC%E3%83%81%E3%83%A3%E3%83%BC.html"><b>2Dアクション / ルーンアーチャー</b><span>228,575 B (0.22 MB)</span></a>
+<a class="oldcard" href="3D%E3%82%A2%E3%82%AF%E3%82%B7%E3%83%A7%E3%83%B3ADV_AETHERIA_NEXUS.html"><b>3DアクションADV / AETHERIA / NEXUS</b><span>2,758,815 B (2.63 MB)</span></a>
+<a class="oldcard" href="3D%E3%82%A2%E3%82%AF%E3%82%B7%E3%83%A7%E3%83%B3RPG_MAGION_SOVEREIGN.html"><b>3DアクションRPG / MAGION / SOVEREIGN</b><span>4,118,255 B (3.93 MB)</span></a>
+<a class="oldcard" href="3D%E3%82%AA%E3%83%BC%E3%83%95%E3%82%9A%E3%83%B3%E3%83%AF%E3%83%BC%E3%83%AB%E3%83%88%E3%82%99_AstraFrontier.html"><b>3Dオープンワールド / AstraFrontier</b><span>1,354,444 B (1.29 MB)</span></a>
+<a class="oldcard" href="3D%E3%82%BF%E3%82%99%E3%83%B3%E3%82%B7%E3%82%99%E3%83%A7%E3%83%B3RPG_ArcaneDepths.html"><b>3DダンジョンRPG / ArcaneDepths</b><span>355,616 B (0.34 MB)</span></a>
+<a class="oldcard" href="%E3%82%B5%E3%83%8F%E3%82%99%E3%82%A4%E3%83%8F%E3%82%99%E3%83%BC_MAGION_SURVIVORS.html"><b>サバイバー / MAGION / SURVIVORS</b><span>771,263 B (0.74 MB)</span></a>
+<a class="oldcard" href="%E3%82%BF%E3%83%AF%E3%83%BC%E3%83%86%E3%82%99%E3%82%A3%E3%83%95%E3%82%A7%E3%83%B3%E3%82%B9_%E6%B7%B1%E5%B1%A4%E9%98%B2%E8%A1%9B%E9%8C%B2.html"><b>タワーディフェンス / 深層防衛録</b><span>1,191,007 B (1.14 MB)</span></a>
+<a class="oldcard" href="%E6%94%BE%E7%BD%AERPG_MAGION_CHRONICLE.html"><b>放置RPG / MAGION / CHRONICLE</b><span>321,297 B (0.31 MB)</span></a>
+  </div>
+</main>
+<p class="note">各ゲームは単一HTMLファイルで動作し、外部サーバーへの通信は行いません。セーブデータはお使いのブラウザ内（このサイトの保存領域）に保存されます。ブラウザのデータを消すとセーブも消えます。</p>
+<footer>琉瑚のゲーム置き場 ― ブラウザゲーム集</footer>
+</body>
+</html>
