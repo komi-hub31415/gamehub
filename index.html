@@ -46,6 +46,9 @@
   .oldcard:hover{border-color:var(--accent)}
   .oldcard b{font-size:14px}
   .oldcard span{font-size:12px;color:var(--muted)}
+  .thumb{width:100%;height:auto;aspect-ratio:8/5;object-fit:cover;display:block;background:#0d0a06}
+  .oldcard{padding:0;overflow:hidden}
+  .oldbody{display:flex;flex-direction:column;gap:6px;padding:12px 16px 14px}
 </style>
 </head>
 <body>
@@ -57,47 +60,47 @@
 <main>
   <h2 class="section">新しいゲーム（9作品）</h2>
   <div class="grid">
-<section class="card"><div class="banner b-ranch">牧場</div><div class="body">
+<section class="card"><img class="thumb" src="thumbs/monster-ranch.svg" alt="魔物牧場バトルの画面" width="640" height="400" loading="lazy" decoding="async"><div class="body">
       <p class="genre">育成・配合・自動バトル</p><h2>魔物牧場バトル</h2>
       <p class="desc">魔物を捕まえて育てて配合し、編成と作戦だけ決める大会の自動バトルで30日以内のSランク優勝を目指す育成ゲーム。</p>
       <div class="meta"><span class="chip">約20〜40分</span><span class="chip">1.0MB</span><span class="chip">スマホ縦・横対応</span></div>
       <a class="play" href="monster-ranch/">遊ぶ</a></div></section>
-<section class="card"><div class="banner b-crystal">水晶</div><div class="body">
+<section class="card"><img class="thumb" src="thumbs/crystal-defense.svg" alt="水晶防衛隊の画面" width="640" height="400" loading="lazy" decoding="async"><div class="body">
       <p class="genre">パーティ防衛アクション</p><h2>水晶防衛隊</h2>
       <p class="desc">騎士・弓・魔法・僧侶の4人パーティで水晶を守る10ウェーブ防衛。隊長を切り替え、3択強化で編成を育てる。クリア後は無限モード。</p>
       <div class="meta"><span class="chip">約10〜20分</span><span class="chip">1.8MB</span><span class="chip">スマホ縦・横対応</span></div>
       <a class="play" href="crystal-defense/">遊ぶ</a></div></section>
-<section class="card"><div class="banner b-caravan">商隊</div><div class="body">
+<section class="card"><img class="thumb" src="thumbs/frontier-caravan.svg" alt="辺境商隊の画面" width="640" height="400" loading="lazy" decoding="async"><div class="body">
       <p class="genre">交易ローグライト</p><h2>辺境商隊</h2>
       <p class="desc">16地点を巡って相場で稼ぐ30日間の交易旅。隣町の価格情報、急行便、仲間のアクティブスキル、盗賊リスクと向き合って資産10,000Gを目指す。</p>
       <div class="meta"><span class="chip">約30〜60分</span><span class="chip">0.45MB</span><span class="chip">スマホ縦・横対応</span></div>
       <a class="play" href="frontier-caravan/">遊ぶ</a></div></section>
-<section class="card"><div class="banner b-dig">掘売</div><div class="body">
+<section class="card"><img class="thumb" src="thumbs/dig-and-sell.svg" alt="掘って売る店の画面" width="640" height="400" loading="lazy" decoding="async"><div class="body">
       <p class="genre">採掘×経営ローグライト</p><h2>掘って売る店</h2>
       <p class="desc">昼は地中を掘ってお宝を集め、夜は鑑定して値付けして売る。10日で借金5,000Gを返済する店経営。深く掘るほど儲かるが危険も増える。</p>
       <div class="meta"><span class="chip">約20〜40分</span><span class="chip">0.50MB</span><span class="chip">スマホ縦・横対応</span></div>
       <a class="play" href="dig-and-sell/">遊ぶ</a></div></section>
-<section class="card"><div class="banner b-city">崩壊</div><div class="body">
+<section class="card"><img class="thumb" src="thumbs/ruined-city.svg" alt="崩壊都市サバイバルRPGの画面" width="640" height="400" loading="lazy" decoding="async"><div class="body">
       <p class="genre">リアルタイムアクションRPG</p><h2>崩壊都市サバイバルRPG</h2>
       <p class="desc">廃墟の都市を探索し、オートエイムのリアルタイム戦闘で9体のボスを倒す。レベルアップ3択強化と深淵周回・無限ウェーブあり。</p>
       <div class="meta"><span class="chip">約30〜60分</span><span class="chip">1.0MB</span><span class="chip">スマホ縦・横対応</span></div>
       <a class="play" href="ruined-city/">遊ぶ</a></div></section>
-<section class="card"><div class="banner b-cave">洞窟</div><div class="body">
+<section class="card"><img class="thumb" src="thumbs/cave-mage.svg" alt="洞窟の戦闘 × 魔法使いの画面" width="640" height="400" loading="lazy" decoding="async"><div class="body">
       <p class="genre">試作・魔法アクション</p><h2>洞窟の戦闘 × 魔法使い</h2>
       <p class="desc">洞窟を進みながら自動照準の魔法で戦う試作プロトタイプ。ゾーン探索とレベルアップの短編。</p>
       <div class="meta"><span class="chip">約5〜10分</span><span class="chip">0.73MB</span><span class="chip">スマホ対応</span></div>
       <a class="play" href="cave-mage/">遊ぶ</a></div></section>
-<section class="card"><div class="banner b-peace">平和</div><div class="body">
+<section class="card"><img class="thumb" src="thumbs/peaceful-visitor.svg" alt="平和の訪問者の画面" width="640" height="400" loading="lazy" decoding="async"><div class="body">
       <p class="genre">試作・非戦闘スライス</p><h2>平和の訪問者</h2>
       <p class="desc">戦わずに村を守る5分間の試作スライス。訪問者との関わりで結末が変わる小さな物語。</p>
       <div class="meta"><span class="chip">約5分</span><span class="chip">25KB</span><span class="chip">スマホ対応</span></div>
       <a class="play" href="peaceful-visitor/">遊ぶ</a></div></section>
-<section class="card"><div class="banner b-bokken">木刀</div><div class="body">
+<section class="card"><img class="thumb" src="thumbs/bokken-girl.svg" alt="木刀少女スプライトデモの画面" width="640" height="400" loading="lazy" decoding="async"><div class="body">
       <p class="genre">スプライトデモ</p><h2>木刀少女スプライトデモ</h2>
       <p class="desc">木刀少女の汎用アクション28シーケンス・180フレームを再生できるアニメーション見本。ゲーム素材の動き確認用。</p>
       <div class="meta"><span class="chip">見本</span><span class="chip">0.77MB</span><span class="chip">スマホ対応</span></div>
       <a class="play" href="bokken-girl/">見る</a></div></section>
-<section class="card"><div class="banner b-diorama">村</div><div class="body">
+<section class="card"><img class="thumb" src="thumbs/hd2d-diorama.svg" alt="HD-2Dジオラマ ― ミドリ村の画面" width="640" height="400" loading="lazy" decoding="async"><div class="body">
       <p class="genre">HD-2Dジオラマ</p><h2>HD-2Dジオラマ ― ミドリ村</h2>
       <p class="desc">ドット絵スプライトを3D空間に置いたHD-2D風ジオラマ。視点を回して村の景色を眺める展示作品。</p>
       <div class="meta"><span class="chip">展示</span><span class="chip">0.82MB</span><span class="chip">スマホ対応</span></div>
@@ -105,14 +108,14 @@
   </div>
   <h2 class="section" style="margin-top:36px">これまでの作品（8作品）</h2>
   <div class="grid old">
-<a class="oldcard" href="2D%E3%82%A2%E3%82%AF%E3%82%B7%E3%83%A7%E3%83%B3_%E3%83%AB%E3%83%BC%E3%83%B3%E3%82%A2%E3%83%BC%E3%83%81%E3%83%A3%E3%83%BC.html"><b>2Dアクション / ルーンアーチャー</b><span>228,575 B (0.22 MB)</span></a>
-<a class="oldcard" href="3D%E3%82%A2%E3%82%AF%E3%82%B7%E3%83%A7%E3%83%B3ADV_AETHERIA_NEXUS.html"><b>3DアクションADV / AETHERIA / NEXUS</b><span>2,758,815 B (2.63 MB)</span></a>
-<a class="oldcard" href="3D%E3%82%A2%E3%82%AF%E3%82%B7%E3%83%A7%E3%83%B3RPG_MAGION_SOVEREIGN.html"><b>3DアクションRPG / MAGION / SOVEREIGN</b><span>4,118,255 B (3.93 MB)</span></a>
-<a class="oldcard" href="3D%E3%82%AA%E3%83%BC%E3%83%95%E3%82%9A%E3%83%B3%E3%83%AF%E3%83%BC%E3%83%AB%E3%83%88%E3%82%99_AstraFrontier.html"><b>3Dオープンワールド / AstraFrontier</b><span>1,354,444 B (1.29 MB)</span></a>
-<a class="oldcard" href="3D%E3%82%BF%E3%82%99%E3%83%B3%E3%82%B7%E3%82%99%E3%83%A7%E3%83%B3RPG_ArcaneDepths.html"><b>3DダンジョンRPG / ArcaneDepths</b><span>355,616 B (0.34 MB)</span></a>
-<a class="oldcard" href="%E3%82%B5%E3%83%8F%E3%82%99%E3%82%A4%E3%83%8F%E3%82%99%E3%83%BC_MAGION_SURVIVORS.html"><b>サバイバー / MAGION / SURVIVORS</b><span>771,263 B (0.74 MB)</span></a>
-<a class="oldcard" href="%E3%82%BF%E3%83%AF%E3%83%BC%E3%83%86%E3%82%99%E3%82%A3%E3%83%95%E3%82%A7%E3%83%B3%E3%82%B9_%E6%B7%B1%E5%B1%A4%E9%98%B2%E8%A1%9B%E9%8C%B2.html"><b>タワーディフェンス / 深層防衛録</b><span>1,191,007 B (1.14 MB)</span></a>
-<a class="oldcard" href="%E6%94%BE%E7%BD%AERPG_MAGION_CHRONICLE.html"><b>放置RPG / MAGION / CHRONICLE</b><span>321,297 B (0.31 MB)</span></a>
+<a class="oldcard" href="2D%E3%82%A2%E3%82%AF%E3%82%B7%E3%83%A7%E3%83%B3_%E3%83%AB%E3%83%BC%E3%83%B3%E3%82%A2%E3%83%BC%E3%83%81%E3%83%A3%E3%83%BC.html"><img class="thumb" src="thumbs/rune-archer.svg" alt="" width="640" height="400" loading="lazy" decoding="async"><span class="oldbody"><b>2Dアクション / ルーンアーチャー</b><span>228,575 B (0.22 MB)</span></span></a>
+<a class="oldcard" href="3D%E3%82%A2%E3%82%AF%E3%82%B7%E3%83%A7%E3%83%B3ADV_AETHERIA_NEXUS.html"><img class="thumb" src="thumbs/aetheria-nexus.svg" alt="" width="640" height="400" loading="lazy" decoding="async"><span class="oldbody"><b>3DアクションADV / AETHERIA / NEXUS</b><span>2,758,815 B (2.63 MB)</span></span></a>
+<a class="oldcard" href="3D%E3%82%A2%E3%82%AF%E3%82%B7%E3%83%A7%E3%83%B3RPG_MAGION_SOVEREIGN.html"><img class="thumb" src="thumbs/magion-sovereign.svg" alt="" width="640" height="400" loading="lazy" decoding="async"><span class="oldbody"><b>3DアクションRPG / MAGION / SOVEREIGN</b><span>4,118,255 B (3.93 MB)</span></span></a>
+<a class="oldcard" href="3D%E3%82%AA%E3%83%BC%E3%83%95%E3%82%9A%E3%83%B3%E3%83%AF%E3%83%BC%E3%83%AB%E3%83%88%E3%82%99_AstraFrontier.html"><img class="thumb" src="thumbs/astra-frontier.svg" alt="" width="640" height="400" loading="lazy" decoding="async"><span class="oldbody"><b>3Dオープンワールド / AstraFrontier</b><span>1,354,444 B (1.29 MB)</span></span></a>
+<a class="oldcard" href="3D%E3%82%BF%E3%82%99%E3%83%B3%E3%82%B7%E3%82%99%E3%83%A7%E3%83%B3RPG_ArcaneDepths.html"><img class="thumb" src="thumbs/arcane-depths.svg" alt="" width="640" height="400" loading="lazy" decoding="async"><span class="oldbody"><b>3DダンジョンRPG / ArcaneDepths</b><span>355,616 B (0.34 MB)</span></span></a>
+<a class="oldcard" href="%E3%82%B5%E3%83%8F%E3%82%99%E3%82%A4%E3%83%8F%E3%82%99%E3%83%BC_MAGION_SURVIVORS.html"><img class="thumb" src="thumbs/magion-survivors.svg" alt="" width="640" height="400" loading="lazy" decoding="async"><span class="oldbody"><b>サバイバー / MAGION / SURVIVORS</b><span>771,263 B (0.74 MB)</span></span></a>
+<a class="oldcard" href="%E3%82%BF%E3%83%AF%E3%83%BC%E3%83%86%E3%82%99%E3%82%A3%E3%83%95%E3%82%A7%E3%83%B3%E3%82%B9_%E6%B7%B1%E5%B1%A4%E9%98%B2%E8%A1%9B%E9%8C%B2.html"><img class="thumb" src="thumbs/deep-defense.svg" alt="" width="640" height="400" loading="lazy" decoding="async"><span class="oldbody"><b>タワーディフェンス / 深層防衛録</b><span>1,191,007 B (1.14 MB)</span></span></a>
+<a class="oldcard" href="%E6%94%BE%E7%BD%AERPG_MAGION_CHRONICLE.html"><img class="thumb" src="thumbs/magion-chronicle.svg" alt="" width="640" height="400" loading="lazy" decoding="async"><span class="oldbody"><b>放置RPG / MAGION / CHRONICLE</b><span>321,297 B (0.31 MB)</span></span></a>
   </div>
 </main>
 <p class="note">各ゲームは単一HTMLファイルで動作し、外部サーバーへの通信は行いません。セーブデータはお使いのブラウザ内（このサイトの保存領域）に保存されます。ブラウザのデータを消すとセーブも消えます。</p>
