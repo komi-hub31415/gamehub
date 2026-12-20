@@ -487,6 +487,158 @@ function endDay(){
  refreshDaily();log(notes.join(' '));save();
  return{ok:true,msg:notes.join('\n'),hatched:hatched.length};}
 
+/* ---------- auto (ある程度オート: 手動最適より控えめ、里子には出さない) ---------- */
+function autoReserve(){var rankIdx=G.cleared?5:G.rank;return Math.max(150,RANKS[rankIdx].entry+100);}
+function autoScore(m,foes){
+ var match=1;
+ if(foes&&foes.length){var s=0;foes.forEach(function(f){s+=typeMul(SPECIES[m.sp].type,SPECIES[f.sp].type);});match=s/foes.length;}
+ return power(m)*match-Math.max(0,m.fatigue-50)*0.35+m.gen*4+Math.min(m.bond,60)*0.03;}
+function autoPickTeam(){
+ pruneSelections();
+ var rankIdx=G.cleared?5:G.rank,foes=G.oppPreview||[];
+ var cand=G.monsters.filter(canBattle).slice().sort(function(a,b){return autoScore(b,foes)-autoScore(a,foes);});
+ if(cand.length<3)return{ok:false,msg:'出場できる魔物が'+cand.length+'体しかいない（2日齢以上・怪我なしが3体必要）'};
+ var cap=rankIdx>=2?1:(rankIdx===1?2:3);
+ var team=[],spCount={};
+ cand.forEach(function(m){if(team.length>=3)return;if((spCount[m.sp]||0)>=cap)return;team.push(m);spCount[m.sp]=(spCount[m.sp]||0)+1;});
+ if(team.length<3)cand.forEach(function(m){if(team.length<3&&team.indexOf(m)<0)team.push(m);});
+ var needGen=rankIdx===5?2:(rankIdx===4?1:0);
+ if(needGen&&!team.some(function(m){return m.gen>=needGen;})){
+  var bred=cand.filter(function(m){return m.gen>=needGen&&team.indexOf(m)<0;})[0];
+  if(bred)for(var i=team.length-1;i>=0;i--){
+   var trial=team.slice();trial[i]=bred;
+   var cnt={},okCap=true;trial.forEach(function(m){cnt[m.sp]=(cnt[m.sp]||0)+1;if(cnt[m.sp]>cap)okCap=false;});
+   if(okCap){team=trial;break;}}}
+ var myPow=team.reduce(function(s,m){return s+power(m);},0);
+ var oppPow=foes.reduce(function(s,m){return s+power(m);},0);
+ var avgFat=team.reduce(function(s,m){return s+m.fatigue;},0)/team.length;
+ var tac={target:'weak',skill:'full',stance:'attack'};
+ if(foes.length){
+  var ms=0;team.forEach(function(m){foes.forEach(function(f){ms+=typeMul(SPECIES[m.sp].type,SPECIES[f.sp].type);});});
+  var avgMatch=ms/(team.length*foes.length);
+  var atks=foes.map(function(f){return f.atk;});
+  var maxAtk=Math.max.apply(null,atks),avgAtk=atks.reduce(function(s,v){return s+v;},0)/atks.length;
+  if(avgMatch>=1.12)tac.target='match';
+  else if(maxAtk>=avgAtk*1.35)tac.target='strong';
+  if(oppPow>0&&myPow/oppPow<0.95)tac.stance='guard';}
+ if(avgFat>=55)tac.skill='save';
+ return{ok:true,team:team,tactic:tac,rankIdx:rankIdx,myPow:myPow,oppPow:oppPow,avgFat:avgFat};}
+function tacticLabel(t){return '狙い:'+({weak:'弱い敵',strong:'強い敵',match:'相性有利'}[t.target]||t.target)
+ +'・技:'+(t.skill==='full'?'全力':'温存')+'・構え:'+(t.stance==='guard'?'守り':'攻め');}
+function autoTeam(){
+ var pick=autoPickTeam();if(!pick.ok)return pick;
+ teamSel=pick.team.map(function(m){return m.id;});
+ tactic={target:pick.tactic.target,skill:pick.tactic.skill,stance:pick.tactic.stance};
+ pruneSelections();
+ var err=teamRuleError(teamSel,pick.rankIdx);
+ var msg='自動編成: '+pick.team.map(function(m){return m.name;}).join(' / ')+'（'+tacticLabel(tactic)+'）'
+  +(err?' ※条件未達: '+err:'');
+ log(msg);save();
+ return{ok:true,msg:msg,team:teamSel.slice(),tactic:{target:tactic.target,skill:tactic.skill,stance:tactic.stance},warn:err};}
+function autoFeed(actions,limit){
+ var reserve=autoReserve(),fed=0;
+ G.monsters.slice().forEach(function(m){
+  if(fed>=limit)return;
+  if(m.injury>=2&&G.money>reserve+90){var r=doFeed(m.id,'herb');if(r.ok){actions.push('自動: '+r.msg);fed++;}}});
+ G.monsters.slice().sort(function(a,b){return b.fatigue-a.fatigue;}).forEach(function(m){
+  if(fed>=limit)return;
+  if(m.fatigue>=70&&G.money>Math.max(reserve,350)+35){var r=doFeed(m.id,'bread');if(r.ok){actions.push('自動: '+r.msg);fed++;}}});
+ G.monsters.slice().sort(function(a,b){return a.bond-b.bond;}).forEach(function(m){
+  if(fed>=limit)return;
+  if(m.bond<30&&m.injury<=0&&G.money>Math.max(reserve,450)+80){var r=doFeed(m.id,'apple');if(r.ok){actions.push('自動: '+r.msg);fed++;}}});
+ return fed;}
+function autoTrainOrRest(actions){
+ if(G.ap<1)return false;
+ var tired=G.monsters.filter(function(m){return m.fatigue>=74;})
+  .sort(function(a,b){return b.fatigue-a.fatigue;})[0];
+ if(tired){var rr=doRest(tired.id);if(rr.ok){actions.push('自動: '+rr.msg);return true;}return false;}
+ var cand=G.monsters.filter(function(m){return m.age>=2&&m.injury<=0&&m.pot>0&&m.fatigue<68;})
+  .sort(function(a,b){return (b.gen-a.gen)||(power(b)-power(a));});
+ if(!cand.length)return false;
+ var m=cand[0],base=SPECIES[m.sp].base;
+ var ratios=[['atk',m.atk/base.atk],['def',m.def/base.def],['spd',m.spd/base.spd]];
+ ratios.sort(function(a,b){return a[1]-b[1];});
+ var res=doTrain(m.id,ratios[0][0]);
+ if(res.ok){actions.push('自動: '+res.msg);return true;}
+ return false;}
+function autoRaise(){
+ var actions=[];
+ autoFeed(actions,3);
+ var guard=0;
+ while(G.ap>0&&guard++<6){if(!autoTrainOrRest(actions))break;}
+ if(!actions.length){
+  var reason=G.ap<1?'行動力がない'
+   :(!G.monsters.some(function(m){return m.age>=2&&m.injury<=0&&m.pot>0;})?'訓練できる魔物がいない（潜在・怪我・年齢）'
+   :'みんな疲れているか資金の安全圏を割るため見送り');
+  return{ok:false,msg:'自動育成: できることがなかった（'+reason+'）',actions:actions};}
+ var msg='自動育成: '+actions.length+'件やった';
+ log(msg);save();
+ return{ok:true,msg:msg,actions:actions};}
+function autoBreedStep(actions){
+ if(G.ap<1)return false;
+ var maxGen=Math.max.apply(null,[0].concat(G.monsters.map(function(m){return m.gen;})));
+ var need=(maxGen<1&&G.day>=3)||(maxGen<2&&G.day>=9)||(G.day>=18&&maxGen<3&&G.monsters.length<5);
+ if(!need)return false;
+ if(G.money<200)return false;
+ if(G.monsters.length+G.eggs.length>=G.capacity){
+  var ec=expandCost();
+  if(ec!=null&&G.money>=ec+300){var er=doExpand();if(er.ok)actions.push('自動: '+er.msg);}
+  if(G.monsters.length+G.eggs.length>=G.capacity)return false;}
+ var adults=G.monsters.filter(function(m){return m.age>=3&&m.breedCd<=0&&m.injury<=0&&m.fatigue<65;})
+  .sort(function(a,b){return (b.gen-a.gen)||(power(b)-power(a));});
+ for(var i=0;i<adults.length;i++)for(var j=i+1;j<adults.length;j++){
+  if(adults[i].sp===adults[j].sp||related(adults[i],adults[j]))continue;
+  var res=doBreed(adults[i].id,adults[j].id);
+  if(res.ok){actions.push('自動: '+res.msg);return true;}
+  return false;}
+ return false;}
+function autoCaptureStep(actions){
+ if(G.ap<1)return false;
+ if(G.monsters.length+G.eggs.length>=G.capacity)return false;
+ var distinct={};G.monsters.forEach(function(m){distinct[m.sp]=1;});
+ var total=G.monsters.length+G.eggs.length;
+ if(!(total<4||(Object.keys(distinct).length<3&&total<G.capacity-1)))return false;
+ if(G.day>24&&G.monsters.length>=4)return false;
+ if(G.money<280)return false;
+ var best=null;
+ for(var h in G.candidates)(G.candidates[h]||[]).forEach(function(c,i){
+  var owned=G.monsters.some(function(m){return m.sp===c.sp;});
+  var score=c.pow-(owned?30:0)-SPECIES[c.sp].rarity*4;
+  if(!best||score>best.score)best={h:h,i:i,score:score};});
+ if(!best)return false;
+ var bait=G.money>750?1:0;
+ var res=doCapture(best.h,best.i,bait);
+ if(res.ok){actions.push('自動: '+res.msg);return true;}
+ return false;}
+function autoDay(){
+ if(G.pendingBattle)return{ok:false,msg:'大会の結果が未確認だよ。先に大会の様子を確認してね',actions:[]};
+ var actions=[],notes=[],startDay=G.day;
+ var didCup=false,notedCup=false,didFeed=false,didBreed=false,guard=0;
+ while(G.ap>0&&guard++<10){
+  if(!didCup&&G.ap>=2){
+   var pick=autoPickTeam();
+   if(pick.ok&&!teamRuleError(pick.team.map(function(m){return m.id;}),pick.rankIdx)){
+    var ratio=pick.oppPow?pick.myPow/pick.oppPow:0;
+    var need=G.day>=27?0.90:(pick.rankIdx<=1?0.95:1.00);
+    var entry=RANKS[pick.rankIdx].entry;
+    if(ratio>=need&&pick.avgFat<70&&G.money>=entry+40){
+     autoTeam();didCup=true;
+     var cr=doTournament(teamSel.slice(),tactic);
+     if(cr.ok){actions.push('自動: '+RANKS[pick.rankIdx].n+'ランク大会に出場して'
+      +(cr.result.win?'優勝（賞金'+cr.result.prize+'G）':'敗北'));continue;}
+    }else if(!notedCup){notedCup=true;
+     notes.push('大会は見送り（戦力比'+ratio.toFixed(2)+'・必要'+need.toFixed(2)+'・平均疲労'+Math.round(pick.avgFat)+'）');}}}
+  if(!didBreed&&autoBreedStep(actions)){didBreed=true;continue;}
+  if(autoCaptureStep(actions))continue;
+  if(!didFeed){didFeed=true;var before=actions.length;autoFeed(actions,2);
+   if(actions.length>before)continue;}
+  if(autoTrainOrRest(actions))continue;
+  break;}
+ var dayRes=endDay();
+ actions.push('自動: '+startDay+'日目を終えた（'+dayRes.msg.replace(/\n/g,' ')+'）');
+ log('自動で1日進めた（'+startDay+'日目→'+G.day+'日目）');save();
+ return{ok:true,msg:'自動で1日進めた',actions:actions,notes:notes,battle:!!G.pendingBattle};}
+
 /* ---------- UI ---------- */
 function toast(msg){var t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(toast._h);toast._h=setTimeout(function(){t.style.display='none';},3400);}
 function beep(f,d){if(!settings.sound)return;try{var C=window.AudioContext||window.webkitAudioContext;if(!C)return;beep._c=beep._c||new C();if(beep._c.state==='suspended')beep._c.resume();var o=beep._c.createOscillator(),g=beep._c.createGain();o.frequency.value=f;g.gain.value=0.05;o.connect(g);g.connect(beep._c.destination);o.start();g.gain.exponentialRampToValueAtTime(0.001,beep._c.currentTime+(d||0.12));o.stop(beep._c.currentTime+(d||0.12));}catch(e){}}
@@ -504,6 +656,7 @@ function renderHud(){
  +'<span class="chip">'+imgTag('paw')+G.monsters.length+'/'+G.capacity+'体</span>'
  +'<span class="chip">'+imgTag('trophy')+rankTxt+'</span></div>'
  +'<div id="hudBtns"><button class="hbtn" data-act="help">遊び方</button><button class="hbtn" data-act="settings">設定</button>'
+ +'<button class="hbtn" data-act="auto" style="background:#a8c66c">オート</button>'
  +'<button class="hbtn" data-act="endday" style="background:#ffd94d">1日を終える</button></div>';
  $('goalbar').textContent=G.cleared?'王者防衛戦':('目標 S優勝 あと'+Math.max(0,31-G.day)+'日');
 }
@@ -556,7 +709,8 @@ function detailHtml(m){
  +'<div class="row" style="margin-top:10px"><button class="btn danger" data-act="release" data-id="'+m.id+'">里子に出す（+'+Math.round(power(m)*1.2+m.gen*80)+'G）</button></div></div>';}
 function panelRanch(){
  var html='<div class="card"><h3>牧場の魔物（'+G.monsters.length+'/'+G.capacity+'体）</h3>'
- +'<div class="small">維持費は1体6G/日。成体は3日齢から配合、出場は2日齢から。疲労60超で大会の能力が下がるよ。</div></div>';
+ +'<div class="small">維持費は1体6G/日。成体は3日齢から配合、出場は2日齢から。疲労60超で大会の能力が下がるよ。</div>'
+ +'<div class="row" style="margin-top:8px"><button class="btn" data-act="auto-raise">育成を自動でやる</button></div></div>';
  html+='<div class="grid">'+G.monsters.map(function(m){return monCard(m);}).join('')+'</div>';
  if(G.eggs.length)html+='<div class="card">'+imgTag('egg')+' 卵が'+G.eggs.length+'個。1日を終えると孵るよ。</div>';
  html+=detailHtml(byId(selId)||G.monsters[0]);
@@ -609,7 +763,8 @@ function panelCup(){
  +(G.oppPreview||[]).map(function(m){return '<span style="text-align:center;width:104px">'+monImg(m,'idle',animTick%4,'main')
    +'<div><b>'+SPECIES[m.sp].n+'</b></div>'+typeBadge(m.sp)+'<div class="small">戦力'+power(m)+'<br>体'+m.hp+' 攻'+m.atk+' 守'+m.def+' 速'+m.spd+'</div></span>';}).join('')
  +'</div></div>';
- html+='<div class="card"><h3>出場メンバー（'+teamSel.length+'/3）</h3><div class="grid">'
+ html+='<div class="card"><h3>出場メンバー（'+teamSel.length+'/3）</h3>'
+ +'<div class="row" style="margin-bottom:8px"><button class="btn alt" data-act="auto-team">編成と戦術を自動で決める</button></div><div class="grid">'
  +G.monsters.map(function(m){var on=teamSel.indexOf(m.id)>=0;
    return '<button class="moncard'+(on?' sel':'')+'" data-team="'+m.id+'" '+(canBattle(m)||on?'':'disabled style="opacity:.5"')+'>'
    +monImg(m,'idle',animTick%4,'main')+'<div><b>'+(on?'✓ ':'')+esc(m.name)+'</b></div>'+typeBadge(m.sp)
@@ -644,7 +799,7 @@ function panelShop(){
  var c=expandCost();
  html+='<div class="card"><h3>牧場拡張（現在'+G.capacity+'体）</h3>'
  +(c==null?'<div class="small">最大まで拡張済み（12体）。</div>'
-  :'<div class="small">収容+2体。抱えるほど維持費（10G/体/日）も増える。</div><button class="btn" data-act="expand" '+(G.money<c?'disabled':'')+'>拡張する（'+c+'G）</button>')
+  :'<div class="small">収容+2体。抱えるほど維持費（6G/体/日）も増える。</div><button class="btn" data-act="expand" '+(G.money<c?'disabled':'')+'>拡張する（'+c+'G）</button>')
  +'</div>';
  html+='<div class="card"><h3>資金繰りの目安</h3><div class="small">所持金'+G.money+'G・維持費'+(G.monsters.length*6)+'G/日'
  +'<br>収入は大会賞金と里子。格下大会は優勝すると次ランクへ進むので、同じランクの周回稼ぎはできない。王者防衛戦は勝つほど相手も賞金も強くなる。</div></div>';
@@ -729,10 +884,29 @@ function helpHtml(){
  +'<b>1日</b>: 行動力4。捕獲・訓練・休息・配合は1、大会は2。餌は行動力なし。1日を終えると維持費6G/体、疲労回復、卵が孵る。<br>'
  +'<b>捕獲</b>: 候補と成功率を見て餌を選ぶ。失敗すると反撃の危険。強い魔物ほど捕まえにくい。<br>'
  +'<b>育成</b>: 訓練と一部の餌で能力が上がるが、潜在能力の上限がある。疲労60超で能力低下、70超の訓練は怪我の危険（率は表示）。<br>'
- +'<b>配合</b>: 成体2体・100G・翌日孵化。子は親の能力・技・特性を受け継ぎ潜在が伸びる。近親配合は35%で劣化。親は3日休養。<br>'
- +'<b>大会</b>: 3体編成＋作戦の自動バトル。相手編成と相性（弱点1.35倍・不利0.75倍）は事前に見える。勝つと次ランクへ。負けると疲労+30と怪我の危険。<br>'
+ +'<b>配合</b>: 成体2体・60G・翌日孵化。子は親の能力・技・特性を受け継ぎ潜在が伸びる。近親配合は35%で劣化。親は3日休養。<br>'
+ +'<b>大会</b>: 3体編成＋作戦の自動バトル。相手編成と相性（弱点1.35倍・不利0.75倍）は事前に見える。勝つと次ランクへ。負けると疲労+22と怪我の危険。<br>'
+ +'<b>オート</b>: 上の「オート」から選べる。1日分を自動で進める／大会の編成と戦術だけ自動で決める／育成だけ自動でやる、の3方式。手動の最適プレイより少し控えめな判断で、資金の安全圏を残し、無理な大会や高疲労の訓練は避け、魔物を里子に出すことはしない。やったことは結果一覧と牧場日誌に残る。<br>'
  +'<b>セーブ</b>: 行動のたびに自動保存。捕獲・配合・大会の結果は確定してから表示されるので、リロードで引き直せない。<br>'
  +'<b>クリア後</b>: 王者防衛戦。勝つほど相手も賞金も強くなる。30日を過ぎても牧場は続けられる。</div>';}
+function autoHtml(){
+ return '<h2>オート</h2><div class="small">ある程度自動でやってくれるよ。手動の最適プレイより少し控えめな判断で、資金の安全圏を残し、無理な大会や高疲労の訓練は避ける。魔物を里子に出すことはしない。結果はセーブに確定するので、リロードで引き直せない。</div>'
+ +'<div style="display:flex;flex-direction:column;gap:6px;margin-top:12px">'
+ +'<button class="btn bigbtn" data-act="auto-day">1日分を自動で進める</button>'
+ +'<div class="small">行動力を使って捕獲・育成・配合・大会を判断し、1日を終える。大会に出た場合は後で様子を見られる。</div>'
+ +'<button class="btn bigbtn alt" data-act="auto-team">大会の編成と戦術だけ自動で決める</button>'
+ +'<div class="small">相手・タイプ相性・世代条件を見て3体と作戦を選ぶ。出場はしない。</div>'
+ +'<button class="btn bigbtn ghost" data-act="auto-raise">育成だけ自動でやる</button>'
+ +'<div class="small">餌・訓練・休息を、疲労・潜在・資金を見て割り振る。</div>'
+ +'</div>';}
+function autoResultHtml(title,res){
+ var lines=(res.actions&&res.actions.length)?res.actions:[res.msg];
+ return '<h2>'+esc(title)+'</h2><div class="small" style="font-size:14px;line-height:1.8">'
+ +lines.map(esc).join('<br>')
+ +((res.notes&&res.notes.length)?'<br>'+res.notes.map(esc).join('<br>'):'')
+ +(res.warn?'<br><b style="color:#b3402e">条件未達: '+esc(res.warn)+'</b>':'')
+ +'</div>'
+ +(res.battle?'<div class="row" style="margin-top:12px"><button class="btn alt" data-act="auto-watch">大会の様子を見る</button></div>':'');}
 function settingsHtml(){
  function row(key,label){return '<div class="setrow"><span>'+label+'</span><input type="range" min="'+SET_MIN+'" max="'+SET_MAX+'" step="5" value="'+settings[key]+'" data-set="'+key+'"><span id="setv_'+key+'">'+settings[key]+'%</span></div>';}
  return '<h2>設定</h2>'+row('ui','全体')+row('btn','ボタン')+row('txt','文字')+row('hud','HUD')
@@ -777,6 +951,11 @@ document.addEventListener('click',function(e){
  if(act==='resetsettings'){settings=defaultSettings();applySettings();saveSettings();openModal(settingsHtml());return;}
  if(act==='deletesave'){store.del(SAVE_KEY);closeModal();toast('セーブを消した。タイトルに戻るよ');setTimeout(function(){location.reload();},600);return;}
  if(!G)return;
+ if(act==='auto'){openModal(autoHtml());return;}
+ if(act==='auto-team'){res=autoTeam();tab='cup';renderAll();openModal(autoResultHtml('自動編成',res));beep(res.ok?660:220);return;}
+ if(act==='auto-raise'){res=autoRaise();renderAll();openModal(autoResultHtml('自動育成',res));beep(res.ok?660:220);return;}
+ if(act==='auto-day'){res=autoDay();renderAll();openModal(autoResultHtml('1日自動',res));beep(res.ok?660:220);return;}
+ if(act==='auto-watch'){closeModal();if(G.pendingBattle)startBattlePlayback(G.pendingBattle);return;}
  if(act==='endday'){res=endDay();toast(res.msg.split('\n')[0]);beep(440);}
  else if(act==='train')res=doTrain(b.getAttribute('data-id'),b.getAttribute('data-stat'));
  else if(act==='rest')res=doRest(b.getAttribute('data-id'));
@@ -840,7 +1019,7 @@ function boot(){
 window.__ranch={getState:function(){return G;},newGame:function(seed){newGame(seed);enterGame();return G;},
  doCapture:doCapture,doTrain:doTrain,doRest:doRest,doFeed:doFeed,doBreed:doBreed,doTournament:doTournament,
  endDay:endDay,doExpand:doExpand,doRelease:doRelease,power:power,teamRuleError:teamRuleError,
- setTab:function(t){tab=t;renderAll();},settings:function(){return settings;}};
+ setTab:function(t){tab=t;renderAll();},settings:function(){return settings;},autoDay:autoDay,autoTeam:autoTeam,autoRaise:autoRaise,getTeamSel:function(){return teamSel.slice();},getTactic:function(){return {target:tactic.target,skill:tactic.skill,stance:tactic.stance};}};
 try{boot();}catch(e){
  var b=$('errbar');if(b){b.style.display='block';b.textContent='⚠ 起動エラー: '+(e&&e.message)+'\nこの画面をスクショして教えてね。';}
  window.__ranchBooted=true;}
