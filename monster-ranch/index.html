@@ -247,6 +247,7 @@ injury:0,skill:opts.skill||sp,trait:opts.trait||(chance(22)?pick(['power','tough
 parents:opts.parents||[],breedCd:0,wins:0};
 return m;}
 function newGame(seed){
+teamSel=[];selId=null;breedA=null;breedB=null;
 G={day:1,money:1200,rep:10,ap:4,rank:0,cleared:false,goalMissed:false,champWins:0,capacity:6,seq:0,
 rngState:(seed>>>0)||((Date.now()%2147483647)>>>0)||12345,monsters:[],eggs:[],dex:{},log:[],pendingBattle:null,candidates:{},oppPreview:null,started:true};
 var starters=['leaf_sheep','ember_fox','aqua_axolotl'];
@@ -254,7 +255,15 @@ for(var i=0;i<starters.length;i++){var m=makeMonster(starters[i],0,{age:6,bond:3
 log('牧場を開いた。30日以内にSランク優勝を目指そう。');
 refreshDaily();save();return G;}
 function log(s){G.log.unshift(''+s);if(G.log.length>80)G.log.length=80;}
-function save(){if(!G)return;try{store.set(SAVE_KEY,JSON.stringify(G));}catch(e){}}
+function pruneSelections(){
+ if(!G){teamSel=[];selId=null;breedA=null;breedB=null;return;}
+ var seen={};
+ teamSel=(Array.isArray(teamSel)?teamSel:[]).filter(function(id){return byId(id)&&!seen[id]&&(seen[id]=1);}).slice(0,3);
+ if(selId&&!byId(selId))selId=G.monsters.length?G.monsters[0].id:null;
+ if(breedA&&!byId(breedA))breedA=null;
+ if(breedB&&!byId(breedB))breedB=null;
+ if(breedA&&breedA===breedB)breedB=null;}
+function save(){if(!G)return;pruneSelections();G.teamSel=teamSel.slice();try{store.set(SAVE_KEY,JSON.stringify(G));}catch(e){}}
 function loadSave(){var raw=store.get(SAVE_KEY);if(!raw)return null;try{var g=JSON.parse(raw);return normalize(g);}catch(e){return null;}}
 function normalize(g){
 if(!g||typeof g!=='object'||!Array.isArray(g.monsters))return null;
@@ -266,7 +275,13 @@ g.monsters=g.monsters.filter(function(m){return m&&SPECIES[m.sp];}).map(function
 ['hp','atk','def','spd','pot','fatigue','bond','age','gen','injury','breedCd','wins'].forEach(function(f){m[f]=Math.max(0,Math.floor(+m[f])||0);});
 if(!SPECIES[m.skill])m.skill=m.sp;if(m.sub&&!SPECIES[m.sub])m.sub=null;if(!m.id)m.id='m'+(++g.seq);
 if(!m.name)m.name=SPECIES[m.sp].n;if(!Array.isArray(m.parents))m.parents=[];return m;});
+var seenIds={};
+g.monsters.forEach(function(m){if(seenIds[m.id])m.id='m'+(++g.seq);seenIds[m.id]=1;});
 if(!Array.isArray(g.eggs))g.eggs=[];g.eggs=g.eggs.filter(function(e){return e&&e.child&&SPECIES[e.child.sp];});
+g.eggs.forEach(function(e){if(!e.child.id||seenIds[e.child.id])e.child.id='m'+(++g.seq);seenIds[e.child.id]=1;});
+var monIds={};g.monsters.forEach(function(m){monIds[m.id]=1;});
+var seenTeam={};
+g.teamSel=(Array.isArray(g.teamSel)?g.teamSel:[]).filter(function(id){return monIds[id]&&!seenTeam[id]&&(seenTeam[id]=1);}).slice(0,3);
 if(!g.dex||typeof g.dex!=='object')g.dex={};if(!Array.isArray(g.log))g.log=[];
 if(!g.candidates||typeof g.candidates!=='object')g.candidates={};
 return g;}
@@ -361,6 +376,9 @@ function doBreed(idA,idB){
 function doRelease(id){var m=byId(id);if(!m)return{ok:false,msg:'いない'};
  var price=Math.round(power(m)*1.2+m.gen*80);G.money+=price;
  G.monsters=G.monsters.filter(function(x){return x.id!==id;});
+ teamSel=teamSel.filter(function(x){return x!==id;});
+ if(selId===id)selId=null;if(breedA===id)breedA=null;if(breedB===id)breedB=null;
+ pruneSelections();
  var msg=m.name+'を里子に出した（+'+price+'G）';log(msg);save();return{ok:true,msg:msg};}
 function expandCost(){return G.capacity>=12?null:(G.capacity===6?600:G.capacity===8?1200:2000);}
 function doExpand(){var c=expandCost();if(c==null)return{ok:false,msg:'最大まで拡張済み'};
@@ -370,7 +388,7 @@ function doExpand(){var c=expandCost();if(c==null)return{ok:false,msg:'最大ま
 /* ---------- battle simulation (result fixed & saved before playback) ---------- */
 function simulateBattle(teamIds,rankIdx,tac){
  var rank=RANKS[rankIdx];
- var mine=teamIds.map(byId).filter(Boolean);
+ var seenMine={},mine=(Array.isArray(teamIds)?teamIds:[]).filter(function(id){return byId(id)&&!seenMine[id]&&(seenMine[id]=1);}).map(byId);
  var foes=G.oppPreview&&G.oppPreview.length===3?JSON.parse(JSON.stringify(G.oppPreview)):makeOpponentTeam(rankIdx,G.cleared?G.champWins:0);
  function fighter(m,side,i){return{id:m.id,sp:m.sp,sub:m.sub||null,name:m.name,side:side,idx:i,
   maxhp:Math.round(effStat(m,'hp')*3.2),hp:Math.round(effStat(m,'hp')*3.2),
@@ -423,7 +441,7 @@ function simulateBattle(teamIds,rankIdx,tac){
   aState:A.map(function(f){return{maxhp:f.maxhp,hp:Math.max(0,f.hp)};}),bState:B.map(function(f){return{maxhp:f.maxhp,hp:Math.max(0,f.hp)};})};
 }
 function teamRuleError(teamIds,rankIdx){
- var team=teamIds.map(byId).filter(Boolean);
+ var seen={},team=(Array.isArray(teamIds)?teamIds:[]).filter(function(id){return byId(id)&&!seen[id]&&(seen[id]=1);}).map(byId);
  if(team.length!==3)return '3体選んでね';
  for(var i=0;i<team.length;i++){if(!canBattle(team[i]))return team[i].name+'は出場できない（2日齢以上・怪我なし）';}
  var species={};team.forEach(function(m){species[m.sp]=(species[m.sp]||0)+1;});
@@ -434,6 +452,8 @@ function teamRuleError(teamIds,rankIdx){
  if(rankIdx===5&&!team.some(function(m){return m.gen>=2;}))return 'Sランクは第2世代以上が1体以上必要';
  return null;}
 function doTournament(teamIds,tac){
+ pruneSelections();
+ var seenT={};teamIds=(Array.isArray(teamIds)?teamIds:[]).filter(function(id){return byId(id)&&!seenT[id]&&(seenT[id]=1);});
  var rankIdx=G.cleared?5:G.rank,rank=RANKS[rankIdx];
  var err=teamRuleError(teamIds,rankIdx);if(err)return{ok:false,msg:err};
  if(G.money<rank.entry)return{ok:false,msg:'参加費'+rank.entry+'Gが足りない'};
@@ -473,7 +493,7 @@ function beep(f,d){if(!settings.sound)return;try{var C=window.AudioContext||wind
 function typeBadge(sp){var t=TYPES[SPECIES[sp].type];return '<span class="badge" style="background:'+t.c+'">'+t.n+'</span>';}
 function monImg(m,row,frame,cls){return imgTag(m.sp+'_'+row+(frame||0),cls,m.name);}
 function frameName(sp,row,f){return sp+'_'+row+f;}
-function renderAll(){renderHud();renderScene();renderTabs();renderPanel();}
+function renderAll(){pruneSelections();renderHud();renderScene();renderTabs();renderPanel();}
 function renderHud(){
  if(!G)return;
  var rankTxt=G.cleared?('王者防衛'+G.champWins+'勝'):('次は'+RANKS[G.rank].n+'ランク');
@@ -580,6 +600,7 @@ function panelBreed(){
  if(!adults.length)html+='<div class="card">成体（3日齢以上）がまだいない。</div>';
  return html;}
 function panelCup(){
+ pruneSelections();
  var rankIdx=G.cleared?5:G.rank,rank=RANKS[rankIdx];
  var html='<div class="card"><h3>'+imgTag('trophy')+' '+(G.cleared?'王者防衛戦（'+G.champWins+'勝）':rank.n+'ランク大会')+'</h3>'
  +'<div class="small">参加費'+rank.entry+'G・賞金'+Math.round(rank.prize*(G.cleared?Math.pow(1.15,G.champWins):1))+'G・行動力2<br>条件: '+rank.rule
@@ -590,7 +611,7 @@ function panelCup(){
  +'</div></div>';
  html+='<div class="card"><h3>出場メンバー（'+teamSel.length+'/3）</h3><div class="grid">'
  +G.monsters.map(function(m){var on=teamSel.indexOf(m.id)>=0;
-   return '<button class="moncard'+(on?' sel':'')+'" data-team="'+m.id+'" '+(canBattle(m)?'':'disabled style="opacity:.5"')+'>'
+   return '<button class="moncard'+(on?' sel':'')+'" data-team="'+m.id+'" '+(canBattle(m)||on?'':'disabled style="opacity:.5"')+'>'
    +monImg(m,'idle',animTick%4,'main')+'<div><b>'+(on?'✓ ':'')+esc(m.name)+'</b></div>'+typeBadge(m.sp)
    +'<div class="small">第'+m.gen+'世代・戦力'+power(m)+'・疲労'+m.fatigue+(m.injury>0?'・怪我中':m.age<2?'・幼い':'')+'</div></button>';}).join('')
  +'</div></div>';
@@ -599,7 +620,7 @@ function panelCup(){
  +'<div class="small">狙う相手</div><div class="row">'+tacBtn('target','weak','弱い敵')+tacBtn('target','strong','強い敵')+tacBtn('target','match','相性有利')+'</div>'
  +'<div class="small" style="margin-top:8px">技の使い方</div><div class="row">'+tacBtn('skill','full','全力（3回に1回）')+tacBtn('skill','save','温存（ピンチで）')+'</div>'
  +'<div class="small" style="margin-top:8px">構え</div><div class="row">'+tacBtn('stance','attack','攻め')+tacBtn('stance','guard','守り（与ダメ-15%・被ダメ-20%）')+'</div>';
- var err=teamSel.length===3?teamRuleError(teamSel,rankIdx):'3体選んでね';
+ var err=teamRuleError(teamSel,rankIdx);
  html+='<div style="margin-top:12px"><button class="btn bigbtn" data-act="cup" '+(err||G.ap<2||G.money<rank.entry?'disabled':'')+'>大会に出場！</button>'
  +(err?'<div class="small" style="color:#b3402e">'+esc(err)+'</div>':'')
  +(G.ap<2?'<div class="small" style="color:#b3402e">行動力が足りない（2必要）</div>':'')+'</div></div>';
@@ -629,7 +650,7 @@ function panelShop(){
  +'<br>収入は大会賞金と里子。格下大会は優勝すると次ランクへ進むので、同じランクの周回稼ぎはできない。王者防衛戦は勝つほど相手も賞金も強くなる。</div></div>';
  return html;}
 function renderPanel(){
- if(!G)return;
+ if(!G)return;pruneSelections();
  var panelEl=$('panel'),keepScroll=panelEl?panelEl.scrollTop:0;
  var html=tab==='ranch'?panelRanch():tab==='capture'?panelCapture():tab==='breed'?panelBreed():tab==='cup'?panelCup():tab==='dex'?panelDex():panelShop();
  panelEl.innerHTML=html;panelEl.scrollTop=keepScroll;}
@@ -736,12 +757,15 @@ document.addEventListener('visibilitychange',function(){
  else if(battlePlay.paused){battlePlay.paused=false;battlePlay.timer=setTimeout(playNextStep,300);}});
 document.addEventListener('click',function(e){
  var t=e.target;
+ if(G)pruneSelections();
  var mon=t.closest('[data-mon]');if(mon){selId=mon.getAttribute('data-mon');
   if(tab==='breed'){if(!breedA||(breedA&&breedB)){breedA=selId;breedB=null;}else if(selId!==breedA)breedB=selId;}
   renderAll();return;}
- var team=t.closest('[data-team]');if(team){var id=team.getAttribute('data-team'),i=teamSel.indexOf(id);
-  if(i>=0)teamSel.splice(i,1);else if(teamSel.length<3)teamSel.push(id);else toast('出場は3体まで');
-  renderPanel();return;}
+ var team=t.closest('[data-team]');if(team){var id=team.getAttribute('data-team'),i=teamSel.indexOf(id),tm=byId(id);
+  if(i>=0)teamSel.splice(i,1);
+  else if(!tm||!canBattle(tm))toast('その魔物は出場できない（2日齢以上・怪我なし）');
+  else if(teamSel.length<3)teamSel.push(id);else toast('出場は3体まで');
+  pruneSelections();renderPanel();return;}
  var tac=t.closest('[data-tac]');if(tac){var p=tac.getAttribute('data-tac').split(':');tactic[p[0]]=p[1];renderPanel();return;}
  var tb=t.closest('[data-tab]');if(tb){tab=tb.getAttribute('data-tab');renderTabs();renderPanel();$('panel').scrollTop=0;return;}
  var b=t.closest('[data-act]');if(!b||b.disabled)return;
@@ -787,8 +811,11 @@ $('btnSkip').addEventListener('click',function(){
  finishBattle();});
 function enterGame(){
  $('title').style.display='none';$('app').style.visibility='visible';
- if(!selId&&G.monsters.length)selId=G.monsters[0].id;
- teamSel=G.monsters.filter(canBattle).slice(0,3).map(function(m){return m.id;});
+ if(!byId(selId))selId=G.monsters.length?G.monsters[0].id:null;
+ if(breedA&&!byId(breedA))breedA=null;if(breedB&&!byId(breedB))breedB=null;
+ teamSel=Array.isArray(G.teamSel)?G.teamSel.slice():[];
+ pruneSelections();
+ if(!teamSel.length)teamSel=G.monsters.filter(canBattle).slice(0,3).map(function(m){return m.id;});
  renderAll();
  if(G.pendingBattle){startBattlePlayback(G.pendingBattle);}}
 $('btnStart').addEventListener('click',function(){
