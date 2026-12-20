@@ -373,13 +373,13 @@ function doBreed(idA,idB){
  G.eggs.push({child:child,hatchDay:G.day+1});
  var msg=a.name+'と'+b.name+'の卵ができた。明日孵る（第'+pv.gen+'世代・潜在'+pv.pot+(defect?'・近親で劣化…':'')+'）';
  log(msg);save();return{ok:true,msg:msg,child:child};}
-function doRelease(id){var m=byId(id);if(!m)return{ok:false,msg:'いない'};
+function doRelease(id,reason){var m=byId(id);if(!m)return{ok:false,msg:'いない'};
  var price=Math.round(power(m)*1.2+m.gen*80);G.money+=price;
  G.monsters=G.monsters.filter(function(x){return x.id!==id;});
  teamSel=teamSel.filter(function(x){return x!==id;});
  if(selId===id)selId=null;if(breedA===id)breedA=null;if(breedB===id)breedB=null;
  pruneSelections();
- var msg=m.name+'を里子に出した（+'+price+'G）';log(msg);save();return{ok:true,msg:msg};}
+ var msg=m.name+'を里子に出した（+'+price+'G'+(reason?'、'+reason:'')+'）';log(msg);save();return{ok:true,msg:msg,price:price};}
 function expandCost(){return G.capacity>=12?null:(G.capacity===6?600:G.capacity===8?1200:2000);}
 function doExpand(){var c=expandCost();if(c==null)return{ok:false,msg:'最大まで拡張済み'};
  if(G.money<c)return{ok:false,msg:'お金が足りない（'+c+'G）'};
@@ -487,7 +487,7 @@ function endDay(){
  refreshDaily();log(notes.join(' '));save();
  return{ok:true,msg:notes.join('\n'),hatched:hatched.length};}
 
-/* ---------- auto (ある程度オート: 手動最適より控えめ、里子には出さない) ---------- */
+/* ---------- auto (ある程度オート: 手動最適より控えめ。1日自動のみ、世代交代後に弱い第0世代を1日1体まで里子に出す) ---------- */
 function autoReserve(){var rankIdx=G.cleared?5:G.rank;return Math.max(150,RANKS[rankIdx].entry+100);}
 function autoScore(m,foes){
  var match=1;
@@ -574,15 +574,67 @@ function autoRaise(){
  var msg='自動育成: '+actions.length+'件やった';
  log(msg);save();
  return{ok:true,msg:msg,actions:actions};}
+function autoReleaseStep(actions,forBreed){
+ /* 世代交代が進んだら、不要な第0世代を1日1体まで里子に出して枠を空ける（1日自動のみ） */
+ var doneToday=actions.filter(function(a){return a.indexOf('里子に出した')>=0;}).length;
+ if(doneToday>=1)return false;
+ if(G.monsters.length<=4)return false;
+ var successors=G.monsters.filter(function(m){return m.gen>=1&&m.age>=2;});
+ var maxGen=Math.max.apply(null,[0].concat(G.monsters.map(function(m){return m.gen;})));
+ if(!successors.length||maxGen<1)return false;
+ var occupancy=G.monsters.length+G.eggs.length;
+ var pressure=occupancy>=G.capacity-1;
+ /* 通常は第2世代まで育ってから。配合が満員で止まるときだけ第1世代以降で例外 */
+ if(forBreed){if(occupancy<G.capacity)return false;}
+ else if(!(maxGen>=2&&successors.length>=2))return false;
+ pruneSelections();
+ var pick=autoPickTeam();
+ var teamIds=pick.ok?pick.team.map(function(m){return m.id;}):[];
+ var eggParents={};
+ G.eggs.forEach(function(e){(e.child.parents||[]).forEach(function(p){eggParents[p]=1;});});
+ var spCount={},distinct=0;
+ G.monsters.forEach(function(m){if(!spCount[m.sp])distinct++;spCount[m.sp]=(spCount[m.sp]||0)+1;});
+ var succPow=Math.max.apply(null,successors.map(power));
+ function breedPairLeft(excludeId){
+  var adults=G.monsters.filter(function(m){return m.id!==excludeId&&m.age>=3&&m.breedCd<=0&&m.injury<=0&&m.fatigue<80;});
+  for(var i=0;i<adults.length;i++)for(var j=i+1;j<adults.length;j++)
+   if(adults[i].sp!==adults[j].sp&&!related(adults[i],adults[j]))return true;
+  return false;}
+ var hadPair=breedPairLeft(null);
+ var cand=G.monsters.filter(function(m){
+  if(m.gen!==0)return false;
+  if(m.age<8)return false; /* 来たばかりの個体は出さない（捕獲→即里子の金策防止） */
+  if(teamSel.indexOf(m.id)>=0||teamIds.indexOf(m.id)>=0)return false; /* 編成中・自動編成の主力 */
+  if(breedA===m.id||breedB===m.id)return false; /* 配合の親として選択中 */
+  if(m.breedCd>0||eggParents[m.id])return false; /* 配合直後・卵の親 */
+  if(spCount[m.sp]<=1&&(distinct<=3||maxGen<2))return false; /* 種族維持に必要な最後の1体 */
+  if(power(m)>succPow)return false; /* 後継より強い個体は残す */
+  var rest=G.monsters.filter(function(x){return x.id!==m.id;});
+  if(rest.filter(canBattle).length<3)return false;
+  if(hadPair&&!breedPairLeft(m.id))return false; /* 配合できる組み合わせを消さない */
+  return true;
+ }).sort(function(a,b){
+  function val(m){return power(m)+m.pot*1.5+m.bond*0.15+(spCount[m.sp]<=1?15:0)-(m.injury>0?10:0);}
+  return val(a)-val(b);});
+ if(!cand.length)return false;
+ var m=cand[0];
+ var reason=forBreed?'配合の枠を空けるため'
+  :(pressure?'収容枠を空けて配合・捕獲に回すため':'第'+maxGen+'世代まで育ち世代交代が進んだため');
+ var res=doRelease(m.id,'自動: '+reason);
+ if(!res.ok)return false;
+ actions.push('自動: '+m.name+'（第0世代）を里子に出した（'+reason+'、+'+res.price+'G）');
+ return true;}
 function autoBreedStep(actions){
  if(G.ap<1)return false;
  var maxGen=Math.max.apply(null,[0].concat(G.monsters.map(function(m){return m.gen;})));
- var need=(maxGen<1&&G.day>=3)||(maxGen<2&&G.day>=9)||(G.day>=18&&maxGen<3&&G.monsters.length<5);
+ var need=(maxGen<1&&G.day>=3)||(maxGen<2&&G.day>=9);
  if(!need)return false;
  if(G.money<200)return false;
  if(G.monsters.length+G.eggs.length>=G.capacity){
-  var ec=expandCost();
-  if(ec!=null&&G.money>=ec+300){var er=doExpand();if(er.ok)actions.push('自動: '+er.msg);}
+  autoReleaseStep(actions,true);
+  if(G.monsters.length+G.eggs.length>=G.capacity){
+   var ec=expandCost();
+   if(ec!=null&&G.money>=ec+300){var er=doExpand();if(er.ok)actions.push('自動: '+er.msg);}}
   if(G.monsters.length+G.eggs.length>=G.capacity)return false;}
  var adults=G.monsters.filter(function(m){return m.age>=3&&m.breedCd<=0&&m.injury<=0&&m.fatigue<65;})
   .sort(function(a,b){return (b.gen-a.gen)||(power(b)-power(a));});
@@ -614,6 +666,7 @@ function autoDay(){
  if(G.pendingBattle)return{ok:false,msg:'大会の結果が未確認だよ。先に大会の様子を確認してね',actions:[]};
  var actions=[],notes=[],startDay=G.day;
  var didCup=false,notedCup=false,didFeed=false,didBreed=false,guard=0;
+ autoReleaseStep(actions,false);
  while(G.ap>0&&guard++<10){
   if(!didCup&&G.ap>=2){
    var pick=autoPickTeam();
@@ -886,11 +939,11 @@ function helpHtml(){
  +'<b>育成</b>: 訓練と一部の餌で能力が上がるが、潜在能力の上限がある。疲労60超で能力低下、70超の訓練は怪我の危険（率は表示）。<br>'
  +'<b>配合</b>: 成体2体・60G・翌日孵化。子は親の能力・技・特性を受け継ぎ潜在が伸びる。近親配合は35%で劣化。親は3日休養。<br>'
  +'<b>大会</b>: 3体編成＋作戦の自動バトル。相手編成と相性（弱点1.35倍・不利0.75倍）は事前に見える。勝つと次ランクへ。負けると疲労+22と怪我の危険。<br>'
- +'<b>オート</b>: 上の「オート」から選べる。1日分を自動で進める／大会の編成と戦術だけ自動で決める／育成だけ自動でやる、の3方式。手動の最適プレイより少し控えめな判断で、資金の安全圏を残し、無理な大会や高疲労の訓練は避け、魔物を里子に出すことはしない。やったことは結果一覧と牧場日誌に残る。<br>'
+ +'<b>オート</b>: 上の「オート」から選べる。1日分を自動で進める／大会の編成と戦術だけ自動で決める／育成だけ自動でやる、の3方式。手動の最適プレイより少し控えめな判断で、資金の安全圏を残し、無理な大会や高疲労の訓練は避ける。1日自動では、世代交代が進んで不要になった第0世代を1日1体まで里子に出して枠を空けることがある（編成中・配合直後・種族維持に必要な個体は残す。編成自動と育成自動は里子に出さない）。やったことは結果一覧と牧場日誌に残る。<br>'
  +'<b>セーブ</b>: 行動のたびに自動保存。捕獲・配合・大会の結果は確定してから表示されるので、リロードで引き直せない。<br>'
  +'<b>クリア後</b>: 王者防衛戦。勝つほど相手も賞金も強くなる。30日を過ぎても牧場は続けられる。</div>';}
 function autoHtml(){
- return '<h2>オート</h2><div class="small">ある程度自動でやってくれるよ。手動の最適プレイより少し控えめな判断で、資金の安全圏を残し、無理な大会や高疲労の訓練は避ける。魔物を里子に出すことはしない。結果はセーブに確定するので、リロードで引き直せない。</div>'
+ return '<h2>オート</h2><div class="small">ある程度自動でやってくれるよ。手動の最適プレイより少し控えめな判断で、資金の安全圏を残し、無理な大会や高疲労の訓練は避ける。1日自動では、世代交代が進んで不要になった第0世代を1日1体まで里子に出して枠を空けることがある（編成中・配合直後・種族維持に必要な個体は残す）。結果はセーブに確定するので、リロードで引き直せない。</div>'
  +'<div style="display:flex;flex-direction:column;gap:6px;margin-top:12px">'
  +'<button class="btn bigbtn" data-act="auto-day">1日分を自動で進める</button>'
  +'<div class="small">行動力を使って捕獲・育成・配合・大会を判断し、1日を終える。大会に出た場合は後で様子を見られる。</div>'
