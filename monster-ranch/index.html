@@ -657,6 +657,12 @@ function endDay(){
 
 /* ---------- auto (ある程度オート: 手動最適より控えめ。1日自動のみ、世代交代後に不要な個体を世代の若い順に1日1体まで里子に出す) ---------- */
 function autoReserve(){var rankIdx=G.cleared?5:G.rank;return Math.max(150,RANKS[rankIdx].entry+100);}
+function autoOccupancy(){return G.monsters.length+G.eggs.length;}
+function autoFreeSlots(){return Math.max(0,G.capacity-autoOccupancy());}
+/* 拡張した枠は空きっぱなしにしない: 目標は収容枠いっぱい（卵も枠を使う）。
+   ただし資金安全圏と維持費（6G/体/日）を割る捕獲・配合はしない。 */
+function autoFundsFor(extraCost){
+ return G.money>=autoReserve()+extraCost+(autoOccupancy()+1)*6*5;}
 function autoScore(m,foes){
  var match=1;
  if(foes&&foes.length){var s=0;foes.forEach(function(f){s+=typeMul(SPECIES[m.sp].type,SPECIES[f.sp].type);});match=s/foes.length;}
@@ -720,14 +726,14 @@ function autoExpandStep(actions){
     拡張後も安全圏（大会参加費+100Gと維持費・配合料の余裕）を割らない。 */
  if(actions.some(function(a){return a.indexOf('牧場を拡張した')>=0;}))return false;
  var cost=expandCost();if(cost==null)return false;
- var occupancy=G.monsters.length+G.eggs.length;
+ var occupancy=autoOccupancy();
  var pressure=occupancy>=G.capacity-1;
- var distinct={};G.monsters.forEach(function(m){distinct[m.sp]=1;});
- var wantMore=occupancy>=G.capacity
-  ||(pressure&&G.eggs.length>0)
-  ||(pressure&&G.day>=12&&G.day<=24);
+ /* 拡張は「満員で、拡張後に捕獲・配合で埋められる見込みがある」ときだけ。
+    空き枠が残っている間は、まず今の枠を埋める（拡張したのに空きっぱなしをなくす）。 */
+ var wantMore=occupancy>=G.capacity&&((G.day>=8&&G.day<=24)||G.cleared||G.day>30)
+  ||(pressure&&G.eggs.length>0&&G.day>=8&&G.day<=24);
  if(!wantMore)return false;
- var safety=autoReserve()+G.monsters.length*6*3+60+700;
+ var safety=autoReserve()+(G.capacity+2)*6*5+60+700+(G.capacity>=8?700:0); /* 2回目以降の拡張は資金にかなり余裕があるときだけ */
  if(G.money<cost+safety)return false;
  var before=G.capacity,res=doExpand();
  if(!res.ok)return false;
@@ -736,12 +742,14 @@ function autoExpandStep(actions){
 function autoJobStep(actions,lowFundsOnly){
  if(G.ap<1||(G.jobsToday||0)>=JOB_LIMIT)return false;
  if(lowFundsOnly&&G.money>=autoReserve()+250)return false;
- var cand=G.monsters.filter(function(m){return !jobBlockReason(m)&&m.fatigue<68;})
-  .sort(function(a,b){return jobRewardRange(b).hi-jobRewardRange(a).hi;});
- if(!cand.length)return false;
- /* 大会出場予定の主力は、資金が苦しいとき以外は疲れさせない */
  var pick=autoPickTeam();
  var teamIds=pick.ok?pick.team.map(function(m){return m.id;}):[];
+ /* 枠を活用する: 派遣は大会編成の控えを優先し、主力は資金が苦しいときだけ疲れさせる */
+ var cand=G.monsters.filter(function(m){return !jobBlockReason(m)&&m.fatigue<68;})
+  .sort(function(a,b){
+   var ta=teamIds.indexOf(a.id)>=0?1:0,tb=teamIds.indexOf(b.id)>=0?1:0;
+   return (ta-tb)||(jobRewardRange(b).hi-jobRewardRange(a).hi);});
+ if(!cand.length)return false;
  var m=cand.filter(function(x){return G.money<autoReserve()+120||teamIds.indexOf(x.id)<0;})[0]||cand[0];
  var res=doJob(m.id);
  if(res.ok){actions.push('自動: '+res.msg);return true;}
@@ -780,6 +788,9 @@ function autoReleaseStep(actions,forBreed){
  var doneToday=actions.filter(function(a){return a.indexOf('里子に出した')>=0;}).length;
  if(doneToday>=1)return false;
  if(G.monsters.length<=4)return false;
+ /* 空き枠がある間は里子に出さない。拡張した枠は捕獲・配合で埋めるのが先で、
+    里子は満員で世代交代・配合の枠が要るときだけ（資金がマイナスの立て直しを除く）。 */
+ if(autoFreeSlots()>0&&G.money>=0)return false;
  var successors=G.monsters.filter(function(m){return m.gen>=1&&m.age>=2;});
  var maxGen=Math.max.apply(null,[0].concat(G.monsters.map(function(m){return m.gen;})));
  if(!successors.length||maxGen<1)return false;
@@ -793,8 +804,9 @@ function autoReleaseStep(actions,forBreed){
  var teamIds=pick.ok?pick.team.map(function(m){return m.id;}):[];
  var eggParents={};
  G.eggs.forEach(function(e){(e.child.parents||[]).forEach(function(p){eggParents[p]=1;});});
- var spCount={},distinct=0;
- G.monsters.forEach(function(m){if(!spCount[m.sp])distinct++;spCount[m.sp]=(spCount[m.sp]||0)+1;});
+ var spCount={},typeCount={},distinct=0;
+ G.monsters.forEach(function(m){if(!spCount[m.sp])distinct++;spCount[m.sp]=(spCount[m.sp]||0)+1;
+  var t=SPECIES[m.sp].type;typeCount[t]=(typeCount[t]||0)+1;});
  var succPow=Math.max.apply(null,successors.map(power));
  function breedPairLeft(excludeId){
   var adults=G.monsters.filter(function(m){return m.id!==excludeId&&m.age>=3&&m.breedCd<=0&&m.injury<=0&&m.fatigue<80;});
@@ -819,7 +831,10 @@ function autoReleaseStep(actions,forBreed){
  /* 第0世代: 従来条件 */
  var cand0=G.monsters.filter(function(m){
   if(m.gen!==0)return false;
-  if(m.age<8)return false; /* 来たばかりの個体は出さない（捕獲→即里子の金策防止） */
+  if(m.age<16)return false; /* 来たばかりの個体は出さない（捕獲→里子の回転金策防止） */
+  /* 満員でも、種族・タイプが重なるか後継より明確に弱い余剰個体だけ出す。
+     枠を活用している多様な控えを毎日入れ替える回転にはしない。 */
+  if(!forBreed&&G.money>=0&&spCount[m.sp]<=1&&power(m)>succPow*0.65)return false;
   if(spCount[m.sp]<=1&&(distinct<=3||maxGen<2))return false; /* 種族維持に必要な最後の1体 */
   if(power(m)>succPow)return false; /* 後継より強い個体は残す */
   return commonOk(m);
@@ -852,43 +867,87 @@ function autoReleaseStep(actions,forBreed){
  if(!res.ok)return false;
  actions.push('自動: '+m.name+'（第'+m.gen+'世代）を里子に出した（'+reason+'、+'+res.price+'G）');
  return true;}
-function autoBreedStep(actions){
+function autoBreedStep(actions,mode){
  if(G.ap<1)return false;
  var maxGen=Math.max.apply(null,[0].concat(G.monsters.map(function(m){return m.gen;})));
- var endlessBreed=(G.cleared||G.day>30)&&!G.pendingBattle&&!G.eggs.length&&G.monsters.length+G.eggs.length<7;
- var need=(maxGen<1&&G.day>=3)||(maxGen<2&&G.day>=9)||endlessBreed;
- if(!need)return false;
- if(G.money<200)return false;
- if(G.monsters.length+G.eggs.length>=G.capacity){
+ var endlessBreed=(G.cleared||G.day>30)&&!G.pendingBattle&&!G.eggs.length;
+ var genNeed=(maxGen<1&&G.day>=3)||(maxGen<2&&G.day>=9)||endlessBreed;
+ /* 空き枠を活かす配合: 第2世代到達後も、枠が空いていれば控え同士で配合して埋める。
+    子が大会に出られる時期（孵化+2日齢）までに間に合う日まで。卵は同時に2個まで。 */
+ var fillBreed=!genNeed&&mode==='fill'&&autoFreeSlots()>0&&G.eggs.length===0
+  &&!G.monsters.some(function(m){return m.breedCd>=2;}) /* 配合は連日しない（行動力と親の疲労を温存） */
+  &&(G.day<=26||G.cleared||G.day>30)&&autoFundsFor(60);
+ if(mode==='gen'&&!genNeed)return false;
+ if(!genNeed&&!fillBreed)return false;
+ if(G.money<200&&genNeed)return false;
+ if(autoOccupancy()>=G.capacity){
   autoReleaseStep(actions,true);
-  if(G.monsters.length+G.eggs.length>=G.capacity){autoExpandStep(actions);}
-  if(G.monsters.length+G.eggs.length>=G.capacity)return false;}
- var adults=G.monsters.filter(function(m){return m.age>=3&&m.breedCd<=0&&m.injury<=0&&m.fatigue<65;})
-  .sort(function(a,b){return (b.gen-a.gen)||(power(b)-power(a));});
+  if(autoOccupancy()>=G.capacity){autoExpandStep(actions);}
+  if(autoOccupancy()>=G.capacity)return false;}
+ var pick=autoPickTeam();
+ var teamIds=pick.ok?pick.team.map(function(m){return m.id;}):[];
+ var adults=G.monsters.filter(function(m){return m.age>=3&&m.breedCd<=0&&m.injury<=0&&m.fatigue<65;});
+ if(genNeed){
+  adults.sort(function(a,b){return (b.gen-a.gen)||(power(b)-power(a));});
+ }else{
+  /* 枠埋め配合は大会主力と高世代を温存し、控えの若い世代同士で多様な組み合わせを選ぶ */
+  adults.sort(function(a,b){
+   var ta=teamIds.indexOf(a.id)>=0?1:0,tb=teamIds.indexOf(b.id)>=0?1:0;
+   return (ta-tb)||(a.gen-b.gen)||(power(b)-power(a));});}
+ var typeCount={};
+ G.monsters.forEach(function(m){var t=SPECIES[m.sp].type;typeCount[t]=(typeCount[t]||0)+1;});
+ var pairs=[];
  for(var i=0;i<adults.length;i++)for(var j=i+1;j<adults.length;j++){
-  if(adults[i].sp===adults[j].sp||related(adults[i],adults[j]))continue;
-  if(endlessBreed&&adults[i].gen<maxGen&&adults[j].gen<maxGen)continue; /* 無限期間は最若世代を親に次世代へ */
-  var res=doBreed(adults[i].id,adults[j].id);
-  if(res.ok){actions.push('自動: '+res.msg);return true;}
-  return false;}
+  var a=adults[i],b=adults[j];
+  if(a.sp===b.sp||related(a,b))continue;
+  if(endlessBreed&&a.gen<maxGen&&b.gen<maxGen)continue; /* 無限期間は最若世代を親に次世代へ */
+  var score=power(a)+power(b);
+  if(SPECIES[a.sp].type!==SPECIES[b.sp].type)score+=18; /* 配合モンスターの多様性 */
+  if(!genNeed){
+   score-=((typeCount[SPECIES[a.sp].type]||0)+(typeCount[SPECIES[b.sp].type]||0))*4;
+   if(teamIds.indexOf(a.id)>=0||teamIds.indexOf(b.id)>=0)score-=25;
+   score-=(a.gen+b.gen)*12;}
+  pairs.push({a:a,b:b,score:score});}
+ pairs.sort(function(x,y){return y.score-x.score;});
+ if(!pairs.length)return false;
+ var res=doBreed(pairs[0].a.id,pairs[0].b.id);
+ if(res.ok){
+  actions.push('自動: '+res.msg+(fillBreed?'（空き枠'+(autoFreeSlots()+1)+'を活かす配合）':''));
+  return true;}
  return false;}
 function autoCaptureStep(actions){
  if(G.ap<1)return false;
- if(G.monsters.length+G.eggs.length>=G.capacity)return false;
- var distinct={};G.monsters.forEach(function(m){distinct[m.sp]=1;});
- var total=G.monsters.length+G.eggs.length;
- if(!(total<4||(Object.keys(distinct).length<3&&total<G.capacity-1)))return false;
- if(G.day>24&&G.monsters.length>=4)return false;
- if(G.money<280)return false;
+ var free=autoFreeSlots();
+ if(free<=0)return false;
+ /* 拡張した枠は捕獲で埋める。1日の捕獲試行は2回まで（行動力を大会・配合・育成にも残す）。
+    終盤は、控え・派遣要員として意味がある場合か資金に余裕がある場合だけ。 */
+ var triedToday=actions.filter(function(a){return a.indexOf('を捕まえた')>=0||a.indexOf('に逃げられた')>=0;}).length;
+ if(triedToday>=2)return false;
+ if(G.day>27&&!G.cleared&&G.monsters.length>=5&&G.money<1200)return false;
+ var spCount={},typeCount={};
+ G.monsters.forEach(function(m){
+  spCount[m.sp]=(spCount[m.sp]||0)+1;
+  var t=SPECIES[m.sp].type;typeCount[t]=(typeCount[t]||0)+1;});
  var best=null;
  for(var h in G.candidates)(G.candidates[h]||[]).forEach(function(c,i){
-  var owned=G.monsters.some(function(m){return m.sp===c.sp;});
-  var score=c.pow-(owned?30:0)-SPECIES[c.sp].rarity*4;
-  if(!best||score>best.score)best={h:h,i:i,score:score};});
+  var sp=SPECIES[c.sp];
+  var bait=0;
+  if(G.money>1300&&captureRate(c,0)<72)bait=1;
+  if(G.money>2000&&sp.rarity>=3&&captureRate(c,1)<62)bait=2;
+  if(!autoFundsFor(BAITS[bait].cost))bait=0;
+  if(!autoFundsFor(BAITS[bait].cost))return;
+  var score=c.pow
+   +(!G.dex[c.sp]?28:0)                 /* 未登録種を優先（図鑑と多様性） */
+   -(spCount[c.sp]?42:0)                /* 同種の重複は避ける */
+   -(typeCount[sp.type]||0)*9           /* タイプの偏りを避ける（相性の控え） */
+   -sp.rarity*5
+   +captureRate(c,bait)*0.25;           /* 成功率も見る（反撃リスクを抑える） */
+  if(!best||score>best.score)best={h:h,i:i,score:score,bait:bait,sp:c.sp};});
  if(!best)return false;
- var bait=G.money>750?1:0;
- var res=doCapture(best.h,best.i,bait);
- if(res.ok){actions.push('自動: '+res.msg);return true;}
+ var res=doCapture(best.h,best.i,best.bait);
+ if(res.ok){
+  actions.push('自動: '+res.msg+'（空き枠'+free+'を活かす捕獲・保有'+G.monsters.length+'/'+G.capacity+'体）');
+  return true;}
  return false;}
 function autoLowerCupStep(actions,notes){
  /* 上の大会で勝てそうにない・資金が苦しいとき、下の大会で確実に稼ぐ（賞金控えめ・1日1回まで）。
@@ -959,8 +1018,9 @@ function autoDay(){
        notes.push('大会は見送り（戦力比'+ratio.toFixed(2)+'・必要'+need.toFixed(2)+'・平均疲労'+Math.round(pick.avgFat)+'）');}}
      else if(!notedCup){notedCup=true;notes.push('大会は見送り（'+(pick.ok?(teamRuleError(pick.team.map(function(m){return m.id;}),pick.rankIdx)||'条件未達'):pick.msg)+'）');}}
     if(!didCup&&!didLowerCup){didLowerCup=true;if(autoLowerCupStep(actions,notes)){didCup=true;continue;}}
-    if(!didBreed&&autoBreedStep(actions)){didBreed=true;continue;}
+    if(!didBreed&&autoBreedStep(actions,'gen')){didBreed=true;continue;}
     if(autoCaptureStep(actions))continue;
+    if(!didBreed&&autoBreedStep(actions,'fill')){didBreed=true;continue;}
     if(!didFeed){didFeed=true;var before=actions.length;autoFeed(actions,2);
      if(actions.length>before)continue;}
     if(autoJobStep(actions,true))continue;
@@ -1238,7 +1298,7 @@ function panelShop(){
  html+='<div class="card"><h3>資金繰りの目安</h3><div class="small">所持金'+G.money+'G・維持費'+(G.monsters.length*6)+'G/日'
  +'<br>収入は大会賞金が主で、副収入にお手伝い派遣（行動力1・疲労+25・1日'+JOB_LIMIT+'件まで・報酬は戦力・絆・世代で変動）と里子がある。'
  +'現在のランクより下の大会にも出場できるが、賞金は控えめ（参加費+60〜100G）で勝ってもランクは上がらず、下の大会は1日1回まで。王者防衛戦は勝つほど相手も賞金も強くなる。'
- +'<br>1日自動・10日自動は、収容枠が配合・捕獲の妨げになっていて資金に余裕があるときに牧場拡張も自動で判断する（拡張後も安全圏を残す）。</div></div>';
+ +'<br>1日自動・10日自動は、満員で資金に余裕があるときに牧場拡張も自動で判断し、拡張した枠は捕獲・配合で埋めて活用する（拡張後も安全圏と維持費の余裕を残す。空き枠がある間は里子に出さない）。</div></div>';
  return html;}
 function renderPanel(){
  if(!G)return;pruneSelections();
@@ -1325,12 +1385,12 @@ function helpHtml(){
  +'<b>配合</b>: 成体2体・60G・翌日孵化。子は親の能力・技・特性を受け継ぎ潜在が伸びる。見た目はタイプの組み合わせごとに固有の配合モンスターとして生まれる（全28種、図鑑に記録）。同タイプ同士は純血の強化個体。主タイプは絆の強い親寄りで決まり、能力傾向と相性が変わる。近親配合は35%で劣化。親は3日休養。<br>'
  +'<b>大会</b>: 3体編成＋作戦の自動バトル。相手編成と相性（弱点1.35倍・不利0.75倍）は事前に見える。現在のランクより下の大会も選べる（参加費・相手の強さはそのランク相応、賞金は控えめ（参加費+60〜100G）、勝ってもランクは上がらない、下の大会は1日1回まで）。現在のランクで勝つと次ランクへ。負けると疲労+22と怪我の危険。<br>'
  +'<b>副収入</b>: 牧場タブで魔物を選ぶと「お手伝い派遣」で村の依頼を受けられる。行動力1・疲労+25・1日2件まで。報酬見込みは戦力・絆・世代で変わり、疲労70超は怪我の危険（率は表示）。大会賞金が主収入で、派遣だけではクリアできない。<br>'
- +'<b>オート</b>: 上の「オート」から選べる。1日分を自動で進める／大会の編成と戦術だけ自動で決める／育成だけ自動でやる、の3方式。手動の最適プレイより少し控えめな判断で、資金の安全圏を残し、無理な大会や高疲労の訓練は避ける。1日自動では、世代交代が進んで不要になった個体を世代の若い順に1日1体まで里子に出して枠を空けることがある（第0世代が出せる間は第1世代以上を出さず、編成中・配合直後・種族維持に必要な個体と、未確認の大会結果に出場している個体は残す。編成自動と育成自動は里子に出さない）。やったことは結果一覧と牧場日誌に残る。1日自動は、資金が苦しいときにお手伝い派遣を使い、収容枠が配合・捕獲の妨げになっていて資金に余裕があるときに牧場拡張も自動で判断する（拡張後も安全圏を残す）。上の大会で勝てそうにないときや資金が苦しいときは、下の大会で確実に稼ぐ判断もする（賞金控えめ・1日1回まで）。1日自動は、大会結果が未確認でも資金がマイナスでも行動力がなくても、必ず1日進む（できない行動は理由を残してスキップし、未確認の大会結果は大会タブから後で見られる）。<br>'
+ +'<b>オート</b>: 上の「オート」から選べる。1日分を自動で進める／大会の編成と戦術だけ自動で決める／育成だけ自動でやる、の3方式。手動の最適プレイより少し控えめな判断で、資金の安全圏を残し、無理な大会や高疲労の訓練は避ける。1日自動は収容枠を活用し、空き枠があれば種族・タイプの多様性を見て捕獲し、控え同士の配合でも埋める。派遣は大会編成の控えを優先する。里子は満員で世代交代・配合の枠が要るときだけ、世代の若い順に1日1体まで出す（空き枠がある間は出さず、第0世代が出せる間は第1世代以上を出さない。編成中・配合直後・種族維持に必要な個体と、未確認の大会結果に出場している個体は残す。編成自動と育成自動は里子に出さない）。やったことは理由付きで結果一覧と牧場日誌に残る。1日自動は、資金が苦しいときにお手伝い派遣を使い、満員で資金に余裕があるときに牧場拡張も自動で判断する（拡張後も安全圏と維持費の余裕を残す）。上の大会で勝てそうにないときや資金が苦しいときは、下の大会で確実に稼ぐ判断もする（賞金控えめ・1日1回まで）。1日自動は、大会結果が未確認でも資金がマイナスでも行動力がなくても、必ず1日進む（できない行動は理由を残してスキップし、未確認の大会結果は大会タブから後で見られる）。<br>'
  +'<b>セーブ</b>: 行動のたびに自動保存。捕獲・配合・大会の結果は確定してから表示されるので、リロードで引き直せない。<br>'
  +'<b>クリア後</b>: 王者防衛戦。勝つほど相手も賞金も強くなる。30日を過ぎても牧場は続けられる。</div>'
  +'<div class="small" style="margin-top:10px;opacity:.55">…そういえば、オートボタンを長押しすると何か起きるらしい。</div>';}
 function autoHtml(){
- return '<h2>オート</h2><div class="small">ある程度自動でやってくれるよ。手動の最適プレイより少し控えめな判断で、資金の安全圏を残し、無理な大会や高疲労の訓練は避ける。1日自動では、世代交代が進んで不要になった個体を世代の若い順に1日1体まで里子に出して枠を空けることがある（第0世代が出せる間は第1世代以上を出さず、編成中・配合直後・種族維持に必要な個体と、未確認の大会結果に出場している個体は残す）。結果はセーブに確定するので、リロードで引き直せない。</div>'
+ return '<h2>オート</h2><div class="small">ある程度自動でやってくれるよ。手動の最適プレイより少し控えめな判断で、資金の安全圏を残し、無理な大会や高疲労の訓練は避ける。1日自動は収容枠を活用し、空き枠があれば捕獲・配合で埋める。里子は満員で世代交代・配合の枠が要るときだけ世代の若い順に1日1体まで出す（空き枠がある間は出さず、第0世代が出せる間は第1世代以上を出さない）。結果はセーブに確定するので、リロードで引き直せない。</div>'
  +'<div style="display:flex;flex-direction:column;gap:6px;margin-top:12px">'
  +'<button class="btn bigbtn" data-act="auto-day">1日分を自動で進める</button>'
  +'<div class="small">行動力を使って捕獲・育成・配合・大会を判断し、必ず1日を終える。大会結果が未確認・資金不足・行動力なしでも止まらず、できない行動は理由を残してスキップする。</div>'
