@@ -271,6 +271,7 @@ function trait(id){for(var i=0;i<TRAITS.length;i++)if(TRAITS[i].id===id)return T
 
 /* ---------- state ---------- */
 var SAVE_KEY='monster_ranch_save_v1',SET_KEY='monster_ranch_settings_v1';
+var PENDING_BATTLE_CAP=20; /* 未確認大会結果キューの上限（セーブ肥大防止。古いものから要約ログに残して落とす） */
 var SET_MIN=40,SET_MAX=160;
 function defaultSettings(){
  var w=window.innerWidth||390,h=window.innerHeight||844;
@@ -300,9 +301,17 @@ function effStat(m,k){var v=m[k],tr=m.trait;
 if(tr==='power'&&k==='atk')v*=1.1;if(tr==='tough'&&k==='def')v*=1.1;if(tr==='swift'&&k==='spd')v*=1.15;if(tr==='vital'&&k==='hp')v*=1.12;if(tr==='weak')v*=0.92;
 if(m.fatigue>60&&(k==='atk'||k==='def'||k==='spd'))v*=1-(m.fatigue-60)/250;
 return v;}
+function freshMonId(){
+ /* 里子に出した個体のIDを新規個体が再利用すると、編成・大会結果の参照が別個体に化ける。
+    牧場・卵・未確認大会結果のどこにも無いIDだけを採番する */
+ var used={};
+ if(G){G.monsters.forEach(function(m){used[m.id]=1;});
+  (G.eggs||[]).forEach(function(e){if(e.child)used[e.child.id]=1;});
+  (G.pendingBattles||[]).forEach(function(r){(r.mine||[]).forEach(function(m){used[m.id]=1;});});}
+ var id;do{id='m'+(++G.seq);}while(used[id]);return id;}
 function makeMonster(sp,gen,opts){
 opts=opts||{};var b=SPECIES[sp].base,f=opts.factor||1;
-var m={id:opts.id||('m'+(++G.seq)),sp:sp,sub:opts.sub||null,name:opts.name||SPECIES[sp].n,gen:gen||0,
+var m={id:opts.id||freshMonId(),sp:sp,sub:opts.sub||null,name:opts.name||SPECIES[sp].n,gen:gen||0,
 age:opts.age!=null?opts.age:5,hp:Math.round(b.hp*f*ri(92,108)/100),atk:Math.max(4,Math.round(b.atk*f*ri(90,112)/100)),
 def:Math.max(3,Math.round(b.def*f*ri(90,112)/100)),spd:Math.max(3,Math.round(b.spd*f*ri(90,112)/100)),
 pot:opts.pot!=null?opts.pot:(14+gen*7),fatigue:opts.fatigue||0,bond:opts.bond!=null?opts.bond:20,
@@ -356,8 +365,14 @@ g.monsters.concat(g.eggs.map(function(e){return e.child;})).forEach(function(m){
 if(!g.candidates||typeof g.candidates!=='object')g.candidates={};
 if(!Array.isArray(g.pendingBattles))g.pendingBattles=[];
 g.pendingBattles=g.pendingBattles.filter(function(r){return r&&Array.isArray(r.mine)&&Array.isArray(r.foes)&&Array.isArray(r.steps);});
-if(g.pendingBattle&&Array.isArray(g.pendingBattle.mine)&&g.pendingBattles.indexOf(g.pendingBattle)<0)g.pendingBattles.unshift(g.pendingBattle);
+/* 旧形式のpendingBattleは、キューが空のときだけ移行する。
+   JSON経由では同一結果でも別オブジェクトになるため、indexOf判定だとリロードのたびに複製される */
+if(!g.pendingBattles.length&&g.pendingBattle&&Array.isArray(g.pendingBattle.mine))g.pendingBattles=[g.pendingBattle];
+if(g.pendingBattles.length>PENDING_BATTLE_CAP)g.pendingBattles=g.pendingBattles.slice(-PENDING_BATTLE_CAP);
 g.pendingBattle=g.pendingBattles.length?g.pendingBattles[0]:null;
+/* seqが既存ID以下だと新規個体が里子済み個体のIDを再利用しうるので、最大値より上へ引き上げる */
+g.monsters.concat(g.eggs.map(function(e){return e.child;})).forEach(function(m){
+ var n=parseInt(String(m.id).replace(/^m/,''),10);if(!isNaN(n)&&n>g.seq)g.seq=n;});
 return g;}
 function refreshDaily(){
 G.candidates={};
@@ -448,6 +463,17 @@ function doBreed(idA,idB){
  G.eggs.push({child:child,hatchDay:G.day+1});
  var msg=a.name+'と'+b.name+'の卵ができた。明日孵る（第'+pv.gen+'世代・潜在'+pv.pot+(defect?'・近親で劣化…':'')+'）';
  log(msg);save();return{ok:true,msg:msg,child:child};}
+function pendingParticipantIds(recentOnly){
+ var ids={},list=G.pendingBattles||[];
+ if(recentOnly&&list.length)list=list.slice(-1); /* オート里子の保護は直近1件分だけ（全件守ると世代交代が止まる） */
+ list.forEach(function(r){(r.mine||[]).forEach(function(m){ids[m.id]=1;});});
+ return ids;}
+function capPendingBattles(keep){
+ if(!Array.isArray(G.pendingBattles))G.pendingBattles=[];
+ var dropped=0;
+ while(G.pendingBattles.length>keep){G.pendingBattles.shift();dropped++;}
+ G.pendingBattle=G.pendingBattles.length?G.pendingBattles[0]:null;
+ return dropped;}
 function doRelease(id,reason){var m=byId(id);if(!m)return{ok:false,msg:'いない'};
  var price=Math.round(power(m)*1.2+m.gen*80);G.money+=price;
  G.monsters=G.monsters.filter(function(x){return x.id!==id;});
@@ -528,7 +554,12 @@ function teamRuleError(teamIds,rankIdx){
  return null;}
 function doTournament(teamIds,tac){
  pruneSelections();
- var seenT={};teamIds=(Array.isArray(teamIds)?teamIds:[]).filter(function(id){return byId(id)&&!seenT[id]&&(seenT[id]=1);});
+ /* 出場確定時点で全員が牧場に実在することを保証する。里子済み・幽霊IDが混ざっていたら出場させない */
+ var requested=Array.isArray(teamIds)?teamIds:[];
+ var missing=requested.filter(function(id){return !byId(id);});
+ if(missing.length)return{ok:false,msg:'里子に出した魔物は大会に出場できない（編成を選び直してね）'};
+ var seenT={};teamIds=requested.filter(function(id){return byId(id)&&!seenT[id]&&(seenT[id]=1);});
+ if(teamIds.length!==requested.length)return{ok:false,msg:'同じ魔物は2体分出場できない'};
  var rankIdx=G.cleared?5:G.rank,rank=RANKS[rankIdx];
  var err=teamRuleError(teamIds,rankIdx);if(err)return{ok:false,msg:err};
  if(G.money<rank.entry)return{ok:false,msg:'参加費'+rank.entry+'Gが足りない'};
@@ -545,8 +576,11 @@ function doTournament(teamIds,tac){
  }else{G.rep=Math.max(0,G.rep-1);
   teamIds.forEach(function(id){var m=byId(id);if(m&&chance(18))m.injury=Math.max(m.injury,2);});}
  result.rank=rank.n;result.prize=prize;result.entry=rank.entry;result.clearedNow=G.cleared&&rankIdx===5&&result.win;
+ result.day=G.day; /* 後で見返したとき「いつの大会の記録か」分かるようにする */
  if(!Array.isArray(G.pendingBattles))G.pendingBattles=[];
- G.pendingBattles.push(result);G.pendingBattle=G.pendingBattles[0];
+ G.pendingBattles.push(result);
+ var droppedOld=capPendingBattles(PENDING_BATTLE_CAP);
+ if(droppedOld)log('未確認の大会結果が多すぎるため、古い'+droppedOld+'件は要約だけ残して整理した');
  log(rank.n+'ランク大会'+(result.win?'優勝！賞金'+prize+'G':'敗北…'));
  G.oppPreview=makeOpponentTeam(G.cleared?5:G.rank,G.cleared?G.champWins:0);
  save();return{ok:true,result:result};}
@@ -679,8 +713,10 @@ function autoReleaseStep(actions,forBreed){
    if(adults[i].sp!==adults[j].sp&&!related(adults[i],adults[j]))return true;
   return false;}
  var hadPair=breedPairLeft(null);
+ var pendingIds=pendingParticipantIds(true);
  function protectedMon(m){
   if(teamSel.indexOf(m.id)>=0||teamIds.indexOf(m.id)>=0)return true; /* 編成中・自動編成の主力 */
+  if(pendingIds[m.id])return true; /* 未確認の大会結果に出場している個体は、結果を見るまで里子に出さない */
   if(breedA===m.id||breedB===m.id)return true; /* 配合の親として選択中 */
   if(m.breedCd>0||eggParents[m.id])return true; /* 配合直後・卵の親 */
   return false;}
@@ -791,7 +827,16 @@ function autoDay(){
       var entry=RANKS[pick.rankIdx].entry;
       if(ratio>=need&&pick.avgFat<70&&G.money>=entry+40){
        autoTeam();didCup=true;
-       var cr=doTournament(teamSel.slice(),tactic);
+       /* 出場直前に再確認: 里子済み・実在しない個体が混ざっていたら選び直し、それでも駄目なら見送る */
+       pruneSelections();
+       if(teamSel.length!==3||teamSel.some(function(id){return !byId(id);})||teamRuleError(teamSel,pick.rankIdx)){
+        var repick=autoPickTeam();
+        if(repick.ok&&!teamRuleError(repick.team.map(function(m){return m.id;}),repick.rankIdx)){
+         teamSel=repick.team.map(function(m){return m.id;});pruneSelections();
+         notes.push('編成に里子済みの魔物がいたため、出場メンバーを選び直した');}
+        else notes.push('大会は見送り（出場メンバーを揃えられなかった）');}
+       var cr=(teamSel.length===3&&!teamRuleError(teamSel,pick.rankIdx))
+        ?doTournament(teamSel.slice(),tactic):{ok:false,msg:'出場メンバー不足'};
        if(cr.ok){actions.push('自動: '+RANKS[pick.rankIdx].n+'ランク大会に出場して'
         +(cr.result.win?'優勝（賞金'+cr.result.prize+'G）':'敗北'));continue;}
        notes.push('大会出場をスキップ（'+cr.msg+'）');
@@ -816,6 +861,70 @@ function autoDay(){
  log('自動で1日進めた（'+startDay+'日目→'+G.day+'日目）');save();
  autoDayRunning=false;
  return{ok:true,msg:'自動で1日進めた',actions:actions,notes:notes,battle:pendingBattleCount()>0,pending:pendingBattleCount()};}
+/* ---------- 隠し: 10日一気にオート（オートボタン長押しで出現） ----------
+   1日自動の連続実行と同等。大会結果の再生キューは直近3件だけ残し、
+   それより古い分は日ごとの要約に残して整理する（キュー無上限防止）。 */
+var auto10Running=false,auto10Stop=false,auto10Ui=null;
+function auto10StepDay(days){
+ var d0=G.day,r=autoDay();
+ var trimmed=capPendingBattles(3);
+ if(G.day===d0){G.day++;G.ap=4;save();} /* 1日自動の必進保証の最終確認 */
+ days.push({day:d0,actions:r.actions||[],notes:r.notes||[]});
+ return trimmed;}
+function autoDaysSync(n){
+ if(auto10Running||autoDayRunning)return{ok:false,msg:'オート実行中だよ',days:[]};
+ auto10Running=true;auto10Stop=false;
+ var days=[],startDay=G.day,trimmed=0;
+ try{for(var i=0;i<n;i++)trimmed+=auto10StepDay(days);}
+ finally{auto10Running=false;}
+ save();
+ return{ok:true,startDay:startDay,endDay:G.day,days:days,trimmed:trimmed,pending:pendingBattleCount()};}
+function auto10SummaryHtml(res,stopped){
+ var html='<h2>10日一気にオート'+(stopped?'（途中で止めた）':'完了')+'</h2>'
+ +'<div class="small" style="font-size:14px;line-height:1.7">'+res.startDay+'日目から'+res.endDay+'日目まで進んだよ。'
+ +(res.trimmed?'大会結果の再生は直近3件だけ残し、古い'+res.trimmed+'件は下の要約に残して整理した。':'')
+ +(res.pending?'未確認の大会結果が'+res.pending+'件ある（大会タブから見られる）。':'')+'</div>';
+ res.days.forEach(function(d){
+  html+='<div class="card" style="margin-top:10px"><h3>'+d.day+'日目</h3><div class="small" style="font-size:13px;line-height:1.7">'
+   +(d.actions.length?d.actions.map(esc).join('<br>'):'（行動なし）')
+   +(d.notes.length?'<br>'+d.notes.map(esc).join('<br>'):'')+'</div></div>';});
+ if(res.pending)html+='<div class="row" style="margin-top:12px"><button class="btn alt" data-act="auto-watch">大会の様子を見る</button></div>';
+ return html;}
+function auto10ProgressHtml(){
+ var u=auto10Ui;
+ return '<h2>10日一気にオート実行中…</h2>'
+ +'<div class="small" style="font-size:14px">'+u.done+' / '+u.total+'日 完了（現在'+G.day+'日目）</div>'
+ +'<div class="bar" style="height:16px;margin:10px 0"><i style="width:'+Math.round(u.done/u.total*100)+'%"></i></div>'
+ +'<div class="small">里子・配合・大会も自動で行われるよ。止めると、進んだ日までは確定して要約を表示する。</div>'
+ +'<div class="row" style="margin-top:12px"><button class="btn danger" data-act="auto10-stop">ここで止める</button></div>';}
+function startAuto10(){
+ if(auto10Running||autoDayRunning){toast('オート実行中だよ');return;}
+ auto10Running=true;auto10Stop=false;
+ auto10Ui={done:0,total:10,days:[],trimmed:0,startDay:G.day,timer:null};
+ openModal(auto10ProgressHtml());
+ var step=function(){
+  if(!auto10Ui)return;
+  if(auto10Stop||auto10Ui.done>=auto10Ui.total){
+   var res={startDay:auto10Ui.startDay,endDay:G.day,days:auto10Ui.days,trimmed:auto10Ui.trimmed,pending:pendingBattleCount()};
+   var stopped=auto10Stop&&auto10Ui.done<auto10Ui.total;
+   auto10Ui=null;auto10Running=false;auto10Stop=false;
+   save();renderAll();openModal(auto10SummaryHtml(res,stopped));beep(660);
+   return;}
+  try{auto10Ui.trimmed+=auto10StepDay(auto10Ui.days);}catch(e){
+   auto10Ui.days.push({day:G.day,actions:[],notes:['自動行動をスキップ（'+(e&&e.message)+'）']});
+   G.day++;G.ap=4;save();}
+  auto10Ui.done++;
+  renderAll();openModal(auto10ProgressHtml());
+  auto10Ui.timer=setTimeout(step,420);};
+ auto10Ui.timer=setTimeout(step,420);}
+function auto10ConfirmHtml(){
+ return '<h2>…見つけたね</h2>'
+ +'<div class="small" style="font-size:14px;line-height:1.8">隠し機能「<b>10日一気にオート</b>」だよ。<br>'
+ +'1日自動を10日分連続で実行する。捕獲・育成・配合・大会・里子も自動で判断し、何があっても10日進む。'
+ +'手動の最適プレイより少し控えめな判断なのは1日自動と同じ。<br>'
+ +'大会結果の再生は直近3件だけ残り、それより古い分は日ごとの要約に残る。'
+ +'実行中は進捗が表示され、途中で止められる。進んだ日はセーブに確定し、リロードで引き直せない。</div>'
+ +'<div class="row" style="margin-top:14px"><button class="btn bigbtn" data-act="auto10-start">10日一気に進める</button></div>';}
 /* ---------- UI ---------- */
 function toast(msg){var t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(toast._h);toast._h=setTimeout(function(){t.style.display='none';},3400);}
 function beep(f,d){if(!settings.sound)return;try{var C=window.AudioContext||window.webkitAudioContext;if(!C)return;beep._c=beep._c||new C();if(beep._c.state==='suspended')beep._c.resume();var o=beep._c.createOscillator(),g=beep._c.createGain();o.frequency.value=f;g.gain.value=0.05;o.connect(g);g.connect(beep._c.destination);o.start();g.gain.exponentialRampToValueAtTime(0.001,beep._c.currentTime+(d||0.12));o.stop(beep._c.currentTime+(d||0.12));}catch(e){}}
@@ -1006,7 +1115,7 @@ function renderPanel(){
 function startBattlePlayback(result){
  battlePlay={result:result,step:0,speed:1,timer:null,done:false};
  $('battle').classList.add('open');
- $('battleTitle').textContent=result.rank+'ランク大会';
+ $('battleTitle').textContent=result.rank+'ランク大会'+(result.day?'（'+result.day+'日目の記録）':'');
  var arena=$('arena');arena.innerHTML='';
  function place(list,side){
   list.forEach(function(m,i){var d=document.createElement('div');
@@ -1014,7 +1123,8 @@ function startBattlePlayback(result){
    var top=[1,34,67][i];
    d.style.top=top+'%';d.style[side==='A'?'left':'right']='8%';
    var st=side==='A'?result.aState[i]:result.bState[i];
-   d.innerHTML='<span class="fname">'+esc(m.name)+'</span>'+monImg(m,'idle',0)
+   var gone=side==='A'&&!byId(m.id); /* 記録の再生時点で里子済みの個体は明示する（新規出場ではない） */
+   d.innerHTML='<span class="fname">'+esc(m.name)+(gone?'（里子済み）':'')+'</span>'+monImg(m,'idle',0)
     +'<div class="hpbar"><i style="width:100%"></i></div><div class="small hpnum">'+st.maxhp+'/'+st.maxhp+'</div>';
    arena.appendChild(d);});}
  place(result.mine,'A');place(result.foes,'B');
@@ -1079,11 +1189,12 @@ function helpHtml(){
  +'<b>育成</b>: 訓練と一部の餌で能力が上がるが、潜在能力の上限がある。疲労60超で能力低下、70超の訓練は怪我の危険（率は表示）。<br>'
  +'<b>配合</b>: 成体2体・60G・翌日孵化。子は親の能力・技・特性を受け継ぎ潜在が伸びる。見た目はタイプの組み合わせごとに固有の配合モンスターとして生まれる（全28種、図鑑に記録）。同タイプ同士は純血の強化個体。主タイプは絆の強い親寄りで決まり、能力傾向と相性が変わる。近親配合は35%で劣化。親は3日休養。<br>'
  +'<b>大会</b>: 3体編成＋作戦の自動バトル。相手編成と相性（弱点1.35倍・不利0.75倍）は事前に見える。勝つと次ランクへ。負けると疲労+22と怪我の危険。<br>'
- +'<b>オート</b>: 上の「オート」から選べる。1日分を自動で進める／大会の編成と戦術だけ自動で決める／育成だけ自動でやる、の3方式。手動の最適プレイより少し控えめな判断で、資金の安全圏を残し、無理な大会や高疲労の訓練は避ける。1日自動では、世代交代が進んで不要になった個体を世代の若い順に1日1体まで里子に出して枠を空けることがある（第0世代が出せる間は第1世代以上を出さず、編成中・配合直後・種族維持に必要な個体は残す。編成自動と育成自動は里子に出さない）。やったことは結果一覧と牧場日誌に残る。1日自動は、大会結果が未確認でも資金がマイナスでも行動力がなくても、必ず1日進む（できない行動は理由を残してスキップし、未確認の大会結果は大会タブから後で見られる）。<br>'
+ +'<b>オート</b>: 上の「オート」から選べる。1日分を自動で進める／大会の編成と戦術だけ自動で決める／育成だけ自動でやる、の3方式。手動の最適プレイより少し控えめな判断で、資金の安全圏を残し、無理な大会や高疲労の訓練は避ける。1日自動では、世代交代が進んで不要になった個体を世代の若い順に1日1体まで里子に出して枠を空けることがある（第0世代が出せる間は第1世代以上を出さず、編成中・配合直後・種族維持に必要な個体と、未確認の大会結果に出場している個体は残す。編成自動と育成自動は里子に出さない）。やったことは結果一覧と牧場日誌に残る。1日自動は、大会結果が未確認でも資金がマイナスでも行動力がなくても、必ず1日進む（できない行動は理由を残してスキップし、未確認の大会結果は大会タブから後で見られる）。<br>'
  +'<b>セーブ</b>: 行動のたびに自動保存。捕獲・配合・大会の結果は確定してから表示されるので、リロードで引き直せない。<br>'
- +'<b>クリア後</b>: 王者防衛戦。勝つほど相手も賞金も強くなる。30日を過ぎても牧場は続けられる。</div>';}
+ +'<b>クリア後</b>: 王者防衛戦。勝つほど相手も賞金も強くなる。30日を過ぎても牧場は続けられる。</div>'
+ +'<div class="small" style="margin-top:10px;opacity:.55">…そういえば、オートボタンを長押しすると何か起きるらしい。</div>';}
 function autoHtml(){
- return '<h2>オート</h2><div class="small">ある程度自動でやってくれるよ。手動の最適プレイより少し控えめな判断で、資金の安全圏を残し、無理な大会や高疲労の訓練は避ける。1日自動では、世代交代が進んで不要になった個体を世代の若い順に1日1体まで里子に出して枠を空けることがある（第0世代が出せる間は第1世代以上を出さず、編成中・配合直後・種族維持に必要な個体は残す）。結果はセーブに確定するので、リロードで引き直せない。</div>'
+ return '<h2>オート</h2><div class="small">ある程度自動でやってくれるよ。手動の最適プレイより少し控えめな判断で、資金の安全圏を残し、無理な大会や高疲労の訓練は避ける。1日自動では、世代交代が進んで不要になった個体を世代の若い順に1日1体まで里子に出して枠を空けることがある（第0世代が出せる間は第1世代以上を出さず、編成中・配合直後・種族維持に必要な個体と、未確認の大会結果に出場している個体は残す）。結果はセーブに確定するので、リロードで引き直せない。</div>'
  +'<div style="display:flex;flex-direction:column;gap:6px;margin-top:12px">'
  +'<button class="btn bigbtn" data-act="auto-day">1日分を自動で進める</button>'
  +'<div class="small">行動力を使って捕獲・育成・配合・大会を判断し、必ず1日を終える。大会結果が未確認・資金不足・行動力なしでも止まらず、できない行動は理由を残してスキップする。</div>'
@@ -1122,8 +1233,23 @@ document.addEventListener('visibilitychange',function(){
  if(!battlePlay||battlePlay.done)return;
  if(document.hidden){clearTimeout(battlePlay.timer);battlePlay.paused=true;}
  else if(battlePlay.paused){battlePlay.paused=false;battlePlay.timer=setTimeout(playNextStep,300);}});
+/* 隠し機能: HUDの「オート」ボタン長押し（約0.7秒）で10日一気にオートの確認が出る。
+   通常のオート選択には並べない。誤タップ防止のため、長押し成立後のクリックは無効化する */
+var autoLongTimer=null,suppressAutoClickUntil=0;
+document.addEventListener('pointerdown',function(e){
+ var b=e.target.closest?e.target.closest('[data-act="auto"]'):null;
+ if(!b||!G)return;
+ clearTimeout(autoLongTimer);
+ autoLongTimer=setTimeout(function(){
+  autoLongTimer=null;suppressAutoClickUntil=Date.now()+800;
+  beep(880,0.15);openModal(auto10ConfirmHtml());},700);});
+['pointerup','pointercancel','pointerleave'].forEach(function(ev){
+ document.addEventListener(ev,function(){clearTimeout(autoLongTimer);autoLongTimer=null;});});
+document.addEventListener('contextmenu',function(e){
+ if(e.target.closest&&e.target.closest('[data-act="auto"]'))e.preventDefault();});
 document.addEventListener('click',function(e){
  var t=e.target;
+ if(Date.now()<suppressAutoClickUntil&&t.closest&&t.closest('[data-act="auto"]'))return;
  if(G)pruneSelections();
  var mon=t.closest('[data-mon]');if(mon){selId=mon.getAttribute('data-mon');
   if(tab==='breed'){if(!breedA||(breedA&&breedB)){breedA=selId;breedB=null;}else if(selId!==breedA)breedB=selId;}
@@ -1139,7 +1265,9 @@ document.addEventListener('click',function(e){
  var act=b.getAttribute('data-act'),res=null;
  if(act==='help'){openModal(helpHtml());return;}
  if(act==='settings'){openModal(settingsHtml());return;}
- if(act==='closemodal'){closeModal();return;}
+ if(act==='closemodal'){if(auto10Running){auto10Stop=true;return;}closeModal();return;}
+ if(act==='auto10-stop'){auto10Stop=true;return;}
+ if(act==='auto10-start'){if(!G)return;startAuto10();return;}
  if(act==='sound'){settings.sound=!settings.sound;saveSettings();openModal(settingsHtml());return;}
  if(act==='resetsettings'){settings=defaultSettings();applySettings();saveSettings();openModal(settingsHtml());return;}
  if(act==='deletesave'){store.del(SAVE_KEY);closeModal();toast('セーブを消した。タイトルに戻るよ');setTimeout(function(){location.reload();},600);return;}
@@ -1153,7 +1281,9 @@ document.addEventListener('click',function(e){
  else if(act==='train')res=doTrain(b.getAttribute('data-id'),b.getAttribute('data-stat'));
  else if(act==='rest')res=doRest(b.getAttribute('data-id'));
  else if(act==='feed')res=doFeed(b.getAttribute('data-id'),b.getAttribute('data-food'));
- else if(act==='release'){if(confirm('里子に出す？戻ってこないよ。'))res=doRelease(b.getAttribute('data-id'));else return;}
+ else if(act==='release'){var relId=b.getAttribute('data-id');
+  var inPending=!!pendingParticipantIds()[relId];
+  if(confirm('里子に出す？戻ってこないよ。'+(inPending?'\n※未確認の大会結果に出場しているよ。里子に出しても、その大会の記録には「里子済み」と表示されて残る。新しい大会には出場しない。':'')))res=doRelease(relId);else return;}
  else if(act==='capture')res=doCapture(b.getAttribute('data-hab'),+b.getAttribute('data-idx'),+b.getAttribute('data-bait'));
  else if(act==='breed'){res=doBreed(breedA,breedB);if(res.ok){breedA=null;breedB=null;}}
  else if(act==='expand')res=doExpand();
@@ -1212,7 +1342,7 @@ function boot(){
 window.__ranch={getState:function(){return G;},newGame:function(seed){newGame(seed);enterGame();return G;},
  doCapture:doCapture,doTrain:doTrain,doRest:doRest,doFeed:doFeed,doBreed:doBreed,doTournament:doTournament,
  endDay:endDay,doExpand:doExpand,doRelease:doRelease,power:power,teamRuleError:teamRuleError,
- setTab:function(t){tab=t;renderAll();},settings:function(){return settings;},autoDay:autoDay,autoTeam:autoTeam,autoRaise:autoRaise,getTeamSel:function(){return teamSel.slice();},getTactic:function(){return {target:tactic.target,skill:tactic.skill,stance:tactic.stance};},pendingBattleCount:pendingBattleCount,
+ setTab:function(t){tab=t;renderAll();},settings:function(){return settings;},autoDay:autoDay,autoTeam:autoTeam,autoRaise:autoRaise,autoDaysSync:autoDaysSync,getTeamSel:function(){return teamSel.slice();},getTactic:function(){return {target:tactic.target,skill:tactic.skill,stance:tactic.stance};},pendingBattleCount:pendingBattleCount,
  hybridKey:hybridKey,monSpriteKey:monSpriteKey,normalize:normalize,loadSave:loadSave,save:save};
 try{boot();}catch(e){
  var b=$('errbar');if(b){b.style.display='block';b.textContent='⚠ 起動エラー: '+(e&&e.message)+'\nこの画面をスクショして教えてね。';}
