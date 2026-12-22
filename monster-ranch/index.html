@@ -335,7 +335,7 @@ function pruneSelections(){
  if(breedA&&!byId(breedA))breedA=null;
  if(breedB&&!byId(breedB))breedB=null;
  if(breedA&&breedA===breedB)breedB=null;}
-function save(){if(!G)return;pruneSelections();G.teamSel=teamSel.slice();try{store.set(SAVE_KEY,JSON.stringify(G));}catch(e){}}
+function save(){if(!G)return;pruneSelections();G.teamSel=teamSel.slice();try{store.set(SAVE_KEY,JSON.stringify(G));}catch(e){}try{if(window.__ng)komiNG.ranchTouchBest();}catch(e){}}
 function loadSave(){var raw=store.get(SAVE_KEY);if(!raw)return null;try{var g=JSON.parse(raw);return normalize(g);}catch(e){return null;}}
 function normalize(g){
 if(!g||typeof g!=='object'||!Array.isArray(g.monsters))return null;
@@ -627,7 +627,7 @@ function doTournament(teamIds,tac,rankIdxOpt){
   prize=cupPrize(rankIdx);
   G.money+=prize;G.rep+=isLower?1:(rankIdx+2);
   if(!isLower){
-   if(!G.cleared){if(rankIdx===5){G.cleared=true;}else G.rank=Math.min(5,G.rank+1);}
+   if(!G.cleared){if(rankIdx===5){G.cleared=true;G.ngClearDay=G.day;}else G.rank=Math.min(5,G.rank+1);}
    else G.champWins++;}
  }else{G.rep=Math.max(0,G.rep-1);
   teamIds.forEach(function(id){var m=byId(id);if(m&&chance(18))m.injury=Math.max(m.injury,2);});}
@@ -1443,6 +1443,216 @@ function playNextStep(){
    var bar2=el2.querySelector('.hpbar>i'),num2=el2.querySelector('.hpnum');
    if(bar2)bar2.style.width=clamp(s.hp/st2.maxhp*100,0,100)+'%';if(num2)num2.textContent=s.hp+'/'+st2.maxhp;}}
  battlePlay.timer=setTimeout(playNextStep,(s.t==='attack'?760:520)/battlePlay.speed);}
+
+/* ===== komiNG: result copy / self-best / save transfer (2026-12-22) =====
+   Best records live in their own storage keys (never inside the game
+   save), so old/broken saves cannot break them and vice versa. */
+var komiNG={lastResultText:''};
+komiNG.esc=function(t){return String(t==null?'':t).replace(/&/g,'&amp;')
+ .replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')};
+komiNG.num=function(v){return (typeof v==='number'&&isFinite(v))?v:0};
+komiNG.bestLoad=function(key){
+ try{var b=JSON.parse((store.get(key))||'null');
+  return (b&&typeof b==='object'&&!Array.isArray(b))?b:{}}catch(e){return {}}};
+komiNG.bestSave=function(key,b){try{store.set(key,JSON.stringify(b))}catch(e){}};
+komiNG.copy=function(text,btn){
+ function done(ok){if(!btn)return;
+  var o=btn.getAttribute('data-label')||btn.textContent;
+  btn.setAttribute('data-label',o);
+  btn.textContent=ok?'コピーしたよ！':'下の文を選択してコピーしてね';
+  setTimeout(function(){btn.textContent=o},2400)}
+ function fallback(){try{
+   var ta=document.createElement('textarea');ta.value=text;
+   ta.style.position='fixed';ta.style.top='0';ta.style.opacity='0';
+   document.body.appendChild(ta);ta.focus();ta.select();
+   try{ta.setSelectionRange(0,text.length)}catch(e){}
+   var ok=!!(document.execCommand&&document.execCommand('copy'));
+   document.body.removeChild(ta);done(ok);
+  }catch(e){done(false)}}
+ try{
+  if(navigator.clipboard&&navigator.clipboard.writeText&&window.isSecureContext){
+   navigator.clipboard.writeText(text).then(function(){done(true)},fallback);
+  }else fallback();
+ }catch(e){fallback()}};
+komiNG.resultHTML=function(text,bestLine,btnCls){
+ komiNG.lastResultText=text;
+ return '<div class="komiNG-result" style="margin:10px auto;max-width:520px;text-align:left">'
+ +'<textarea readonly rows="3" class="komiNG-text" aria-label="結果テキスト" '
+ +'style="width:100%;box-sizing:border-box;resize:vertical;border-radius:10px;'
+ +'padding:8px;font-size:calc(13px*var(--txt,1));line-height:1.5">'
+ +komiNG.esc(text)+'</textarea>'
+ +(bestLine?'<div style="font-size:calc(13px*var(--txt,1));margin:6px 2px">'
+   +komiNG.esc(bestLine)+'</div>':'')
+ +'<button type="button" class="'+btnCls+' komiNG-copy">📋 結果をコピー</button></div>'};
+komiNG.bindCopy=function(root){
+ var scope=root||document;
+ Array.prototype.forEach.call(scope.querySelectorAll('.komiNG-result'),function(box){
+  var btn=box.querySelector('.komiNG-copy'),ta=box.querySelector('.komiNG-text');
+  if(btn&&ta&&!btn.getAttribute('data-bound')){
+   btn.setAttribute('data-bound','1');
+   btn.onclick=function(){komiNG.copy(ta.value,btn)};
+   ta.onclick=function(){ta.select()};
+  }});};
+komiNG.fnv=function(str){var h=0x811c9dc5;
+ for(var i=0;i<str.length;i++){h^=str.charCodeAt(i);
+  h=Math.imul(h,0x01000193)>>>0}
+ return ('0000000'+h.toString(16)).slice(-8)};
+komiNG.b64e=function(str){
+ return btoa(unescape(encodeURIComponent(str)))
+  .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+komiNG.b64d=function(s){s=String(s).replace(/-/g,'+').replace(/_/g,'/');
+ while(s.length%4)s+='=';return decodeURIComponent(escape(atob(s)))};
+/* Save transfer text: KOMI-<TAG>-SAVE-v1.<base64url(json)>.<fnv1a> */
+komiNG.pack=function(tag,obj){
+ var body=komiNG.b64e(JSON.stringify(obj));
+ return 'KOMI-'+tag+'-SAVE-v1.'+body+'.'+komiNG.fnv(body)};
+komiNG.unpack=function(tag,text){
+ text=String(text||'').replace(/\s+/g,'');
+ if(!text)return {ok:false,msg:'文字列が空だよ'};
+ var m=text.match(/^KOMI-([A-Z]+)-SAVE-v(\d+)\.([A-Za-z0-9_-]+)\.([0-9a-f]{8})$/);
+ if(!m)return {ok:false,msg:'形式が違うよ（KOMI-'+tag+'-SAVE-v1.… の文字列を貼ってね）'};
+ if(m[1]!==tag)return {ok:false,msg:'別のゲームのセーブ文字列だよ'};
+ if(m[2]!=='1')return {ok:false,msg:'対応していないバージョン（v'+m[2]+'）だよ'};
+ if(komiNG.fnv(m[3])!==m[4])
+  return {ok:false,msg:'チェックサム不一致。文字列が壊れているか途中で切れているよ'};
+ var obj=null;
+ try{obj=JSON.parse(komiNG.b64d(m[3]))}catch(e){
+  return {ok:false,msg:'中身を読み取れなかったよ（破損）'}}
+ if(!obj||typeof obj!=='object'||obj.v!==1)
+  return {ok:false,msg:'中身のバージョンが合わないよ'};
+ return {ok:true,obj:obj}};
+komiNG.download=function(name,text){
+ try{
+  var blob=new Blob([text],{type:'text/plain;charset=utf-8'});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');a.href=url;a.download=name;
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
+  setTimeout(function(){URL.revokeObjectURL(url)},4000);
+  return true;
+ }catch(e){return false}};
+window.__ng=komiNG;
+
+komiNG.BEST_KEY='monster_ranch_best_v1';
+komiNG.ranchBest=function(){return komiNG.bestLoad(komiNG.BEST_KEY)};
+komiNG.ranchMaxGen=function(g){
+ var m=0;(g.monsters||[]).forEach(function(x){m=Math.max(m,x.gen||0)});
+ (g.eggs||[]).forEach(function(e){if(e.child)m=Math.max(m,e.child.gen||0)});
+ return m;};
+komiNG.ranchBestLine=function(b){
+ if(!b||(!komiNG.num(b.maxMoney)&&!b.clearedSeen))
+  return '自己ベスト: まだ記録なし';
+ var rankTxt=b.clearedSeen?'Sランク優勝':(RANKS[komiNG.num(b.maxRankIdx)]||RANKS[0]).n+'ランク挑戦';
+ return '自己ベスト: '+rankTxt
+  +(b.clearDay?'（最速クリア '+b.clearDay+'日目）':'')
+  +' ／ 最高資金 '+komiNG.num(b.maxMoney).toLocaleString('ja-JP')+'G'
+  +' ／ 最高世代 第'+komiNG.num(b.maxGen)+'世代'
+  +' ／ 図鑑最大 '+komiNG.num(b.maxDex)+'種'
+  +(komiNG.num(b.maxChampWins)?' ／ 王者防衛 '+komiNG.num(b.maxChampWins)+'勝':'')};
+komiNG.ranchTouchBest=function(){
+ if(!G)return;
+ var b=komiNG.ranchBest(),before=JSON.stringify(b);
+ b.maxMoney=Math.max(komiNG.num(b.maxMoney),G.money||0);
+ b.maxRankIdx=Math.max(komiNG.num(b.maxRankIdx),G.cleared?5:(G.rank||0));
+ b.maxGen=Math.max(komiNG.num(b.maxGen),komiNG.ranchMaxGen(G));
+ b.maxDex=Math.max(komiNG.num(b.maxDex),Object.keys(G.dex||{}).length);
+ b.maxChampWins=Math.max(komiNG.num(b.maxChampWins),G.champWins||0);
+ if(G.cleared)b.clearedSeen=true;
+ if(G.ngClearDay&&(!b.clearDay||G.ngClearDay<b.clearDay))
+  b.clearDay=G.ngClearDay;
+ if(JSON.stringify(b)!==before)komiNG.bestSave(komiNG.BEST_KEY,b);};
+komiNG.ranchResultText=function(){
+ var dex=Object.keys(G.dex||{}).length;
+ var head=G.cleared
+  ?'【魔物牧場バトル】Sランク優勝！'+(G.ngClearDay?G.ngClearDay+'日目で目標達成':'目標達成')
+    +(G.champWins?'（王者防衛'+G.champWins+'勝）':'')
+  :'【魔物牧場バトル】'+G.day+'日目・'+RANKS[G.rank].n+'ランク挑戦中'
+    +(G.goalMissed?'（30日経過）':'');
+ return head+'\n資金 '+(G.money||0).toLocaleString('ja-JP')+'G／魔物 '
+  +G.monsters.length+'体／最高世代 第'+komiNG.ranchMaxGen(G)+'世代／図鑑 '+dex+'種'
+  +'\n'+komiNG.ranchBestLine(komiNG.ranchBest())+' #komiのゲーム置き場';};
+komiNG.ranchTitleBest=function(){
+ var t=document.getElementById('title');if(!t)return;
+ var el=document.getElementById('komiNGTitleBest');
+ if(!el){el=document.createElement('div');el.id='komiNGTitleBest';
+  el.className='small';el.style.marginTop='10px';t.appendChild(el);}
+ el.textContent=komiNG.ranchBestLine(komiNG.ranchBest());};
+komiNG.ranchExport=function(){
+ if(G)save();
+ var g=G||loadSave();
+ if(!g)return {ok:false,msg:'書き出せるセーブがないよ'};
+ return {ok:true,text:komiNG.pack('RANCH',{v:1,save:g}),
+  info:g.day+'日目・'+(g.money||0).toLocaleString('ja-JP')+'G・'
+   +(g.cleared?'王者防衛中':RANKS[g.rank].n+'ランク挑戦中')};};
+komiNG.ranchImport=function(text){
+ var r=komiNG.unpack('RANCH',text);
+ if(!r.ok)return r;
+ var g=null;
+ try{g=normalize(JSON.parse(JSON.stringify(r.obj.save)))}catch(e){g=null}
+ if(!g)return {ok:false,msg:'セーブの中身が壊れていて読み込めないよ'};
+ return {ok:true,save:g,
+  info:g.day+'日目・'+(g.money||0).toLocaleString('ja-JP')+'G・'
+   +(g.cleared?'王者防衛中':RANKS[g.rank].n+'ランク挑戦中')};};
+komiNG.ranchSettingsHTML=function(){
+ return '<div style="margin-top:14px;border-top:2px dashed rgba(0,0,0,.25);padding-top:10px">'
+ +'<div class="small" style="font-size:14px"><b>記録とセーブ</b><br>'
+ +komiNG.esc(komiNG.ranchBestLine(komiNG.ranchBest()))+'</div>'
+ +(G?'<div class="row" style="margin-top:8px">'
+   +'<button class="btn alt" data-act="ng-copy-result">📋 今の結果をコピー</button></div>'
+   +'<textarea readonly rows="3" class="komiNG-text" aria-label="結果テキスト" '
+   +'style="width:100%;box-sizing:border-box;margin-top:6px;border-radius:10px;padding:8px;'
+   +'font-size:calc(13px*var(--txt,1));line-height:1.5">'
+   +komiNG.esc(komiNG.ranchResultText())+'</textarea>':'')
+ +'<div class="small" style="margin-top:10px">セーブ書き出し文字列をコピー or ファイル保存して、'
+ +'別の端末・ブラウザで読み込めるよ。読み込みは今のセーブを上書きする（確認あり）。'
+ +'壊れた文字列は弾くよ。</div>'
+ +'<textarea id="ngExportText" readonly rows="3" placeholder="「書き出す」を押すとここに出るよ" '
+ +'style="width:100%;box-sizing:border-box;margin-top:6px;border-radius:10px;padding:8px;'
+ +'font-size:calc(12px*var(--txt,1));word-break:break-all"></textarea>'
+ +'<div class="row" style="margin-top:6px">'
+ +'<button class="btn ghost" data-act="ng-export">書き出す</button>'
+ +'<button class="btn ghost" data-act="ng-copy-export">コピー</button>'
+ +'<button class="btn ghost" data-act="ng-dl-export">ファイル保存</button></div>'
+ +'<textarea id="ngImportText" rows="3" placeholder="読み込む文字列をここに貼ってね" '
+ +'style="width:100%;box-sizing:border-box;margin-top:10px;border-radius:10px;padding:8px;'
+ +'font-size:calc(12px*var(--txt,1));word-break:break-all"></textarea>'
+ +'<div class="row" style="margin-top:6px">'
+ +'<button class="btn" data-act="ng-import">読み込む（上書き）</button></div>'
+ +'<div id="ngSaveMsg" class="small" style="margin-top:6px"></div>'
+ +'</div>';};
+komiNG.ranchAct=function(act,btn){
+ if(act.indexOf('ng-')!==0)return false;
+ var msg=function(t){var el=document.getElementById('ngSaveMsg');
+  if(el)el.textContent=t;else toast(t)};
+ if(act==='ng-copy-result'){
+  komiNG.lastResultText=komiNG.ranchResultText();
+  komiNG.copy(komiNG.lastResultText,btn);return true;}
+ if(act==='ng-export'){
+  var r=komiNG.ranchExport();
+  if(!r.ok){msg(r.msg);return true}
+  document.getElementById('ngExportText').value=r.text;
+  msg('書き出したよ（'+r.info+'）。コピーかファイル保存してね');return true;}
+ if(act==='ng-copy-export'){
+  var v=document.getElementById('ngExportText').value;
+  if(!v){msg('先に「書き出す」を押してね');return true}
+  komiNG.copy(v,btn);return true;}
+ if(act==='ng-dl-export'){
+  var v2=document.getElementById('ngExportText').value;
+  if(!v2){msg('先に「書き出す」を押してね');return true}
+  msg(komiNG.download('monster-ranch-save.txt',v2)
+   ?'ファイルに保存したよ':'ファイル保存できなかった。コピーを使ってね');
+  return true;}
+ if(act==='ng-import'){
+  var r2=komiNG.ranchImport(document.getElementById('ngImportText').value);
+  if(!r2.ok){msg('読み込めなかった: '+r2.msg+'（今のセーブはそのまま）');return true}
+  if(!confirm('このセーブ（'+r2.info+'）で今のセーブを上書きする？'))return true;
+  store.set(SAVE_KEY,JSON.stringify(r2.save));
+  G=r2.save;selId=null;breedA=null;breedB=null;
+  teamSel=Array.isArray(G.teamSel)?G.teamSel.slice():[];
+  closeModal();enterGame();
+  toast('セーブを読み込んだよ（'+r2.info+'）');
+  return true;}
+ return false;};
+
 function finishBattle(){
  if(!battlePlay)return;battlePlay.done=true;clearTimeout(battlePlay.timer);
  var r=battlePlay.result,blog=$('blog');
@@ -1450,7 +1660,13 @@ function finishBattle(){
  var div=document.createElement('div');
  div.innerHTML='<b>'+(r.win?'優勝！賞金'+r.prize+'G':'敗北…出場魔物は疲労+22')+'</b>'
  +(r.clearedNow?'<br><b>Sランク優勝！30日以内の目標達成！王者防衛戦が開いたよ。</b>':'');
- blog.appendChild(div);blog.scrollTop=blog.scrollHeight;
+ blog.appendChild(div);
+ if(r.rankIdx===5){try{komiNG.ranchTouchBest();
+  var rd=document.createElement('div');
+  rd.innerHTML=komiNG.resultHTML(komiNG.ranchResultText(),
+   komiNG.ranchBestLine(komiNG.ranchBest()),'btn alt');
+  blog.appendChild(rd);komiNG.bindCopy(rd);}catch(e){}}
+ blog.scrollTop=blog.scrollHeight;
  $('btnSkip').textContent='牧場へ戻る';
  beep(r.win?784:196,0.25);
  if(Array.isArray(G.pendingBattles))G.pendingBattles=G.pendingBattles.filter(function(x){return x!==r;});
@@ -1497,6 +1713,7 @@ function settingsHtml(){
  +'<div class="setrow"><span>音</span><button class="btn ghost" data-act="sound">'+(settings.sound?'ON':'OFF')+'</button><span></span></div>'
  +'<div class="row"><button class="btn ghost" data-act="resetsettings">初期値に戻す</button>'
  +'<button class="btn danger" data-act="deletesave">セーブを消す</button></div>'
+ +komiNG.ranchSettingsHTML()
  +'<div class="small">設定は自動保存され、再読み込みで復元されるよ。画面に収まらないときは下限40%まで小さくできる。入らない部分は縦スクロールで見られるよ。</div>';}
 function applySettings(){
  var r=document.documentElement.style;
@@ -1551,6 +1768,7 @@ document.addEventListener('click',function(e){
  if(act==='auto10-start'){if(!G)return;startAuto10();return;}
  if(act==='sound'){settings.sound=!settings.sound;saveSettings();openModal(settingsHtml());return;}
  if(act==='resetsettings'){settings=defaultSettings();applySettings();saveSettings();openModal(settingsHtml());return;}
+ if(komiNG.ranchAct(act,b))return;
  if(act==='deletesave'){store.del(SAVE_KEY);closeModal();toast('セーブを消した。タイトルに戻るよ');setTimeout(function(){location.reload();},600);return;}
  if(!G)return;
  if(act==='auto'){openModal(autoHtml());return;}
@@ -1618,6 +1836,7 @@ function boot(){
  fitViewport();loadSettings();
  var tm=$('titleMonsters');
  tm.innerHTML=SPKEYS.map(function(k){return imgTag(frameName(k,'idle',0));}).join('');
+ try{komiNG.ranchTitleBest()}catch(e){}
  var g=loadSave();
  if(g){var b=$('btnContinue');b.style.display='';b.textContent='続きから（'+g.day+'日目・'+g.money+'G・'+(g.cleared?'王者防衛中':RANKS[g.rank].n+'ランク挑戦中')+'）';}
  window.__ranchBooted=true;}
