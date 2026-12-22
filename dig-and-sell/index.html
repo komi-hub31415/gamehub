@@ -163,6 +163,52 @@ input[type=range]{width:100%;height:calc(34px*var(--btn));accent-color:#b06a14}
  .overlay h1{font-size:calc(28px*var(--txt)*var(--ui))}
  .overlay img.hero{height:24%}
 }
+
+/* UI reachability (2026-12-22): settings 40-160%; every button reachable by
+   vertical scroll only, no horizontal scroll, tap targets >=44px. */
+#hud{flex:none;max-height:42%;overflow-y:auto;overflow-x:hidden;font-size:min(calc(14px*var(--txt)*var(--ui)),22px)}
+#goalwrap{font-size:min(calc(12px*var(--txt)*var(--ui)),18px)}
+#hud .chip{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.hbtn{min-width:44px;min-height:44px;font-size:min(calc(13px*var(--txt)*var(--ui)),20px);max-width:100%;overflow-wrap:anywhere}
+#wrapRow{min-height:0;min-width:0}
+#main{min-height:0;min-width:0}
+#bottom{min-height:0;min-width:0}
+#bottom .panel{min-height:0;overflow:hidden;overflow-wrap:anywhere}
+#phaseTitle{overflow-wrap:anywhere;font-size:min(calc(17px*var(--txt)*var(--ui)),24px)}
+#phaseSub{overflow-wrap:anywhere;font-size:min(calc(12.5px*var(--txt)*var(--ui)),16px);max-height:24%;overflow-y:auto;min-height:0}
+#content{overflow-x:hidden;overflow-y:auto;min-height:56px;flex:1 1 auto}
+#actions{flex:none;max-height:52%;overflow-y:auto;overflow-x:hidden}
+.bigbtn{min-width:min(max(44px,calc(120px*var(--btn))),100%);font-size:min(calc(16px*var(--txt)*var(--ui)),24px);min-height:max(44px,min(calc(52px*var(--btn)),64px));overflow-wrap:anywhere}
+.sbtn{min-width:44px;min-height:44px;font-size:min(calc(12.5px*var(--txt)*var(--ui)),19px);max-width:100%;overflow-wrap:anywhere}
+input[type=range]{height:max(44px,calc(34px*var(--btn)))}
+.overlay{overflow-y:auto;overflow-x:hidden;justify-content:flex-start}
+.overlay>*{flex:none;max-width:100%}
+.overlay>*:first-child{margin-top:auto}
+.overlay>*:last-child{margin-bottom:auto}
+.overlay h1{font-size:min(calc(40px*var(--txt)*var(--ui)),13vw,64px);overflow-wrap:anywhere}
+.overlay p{max-width:100%;font-size:min(calc(14.5px*var(--txt)*var(--ui)),20px)}
+.overlay img{max-width:100%}
+#modalWrap{overflow-y:auto}
+#modal{max-height:100%;overflow-x:hidden;overflow-wrap:anywhere}
+#modal h2{font-size:min(calc(20px*var(--txt)*var(--ui)),28px)}
+#modal .body{font-size:min(calc(14px*var(--txt)*var(--ui)),20px)}
+.panel{font-size:min(calc(13px*var(--txt)*var(--ui)),20px)}
+.card .nm{font-size:min(calc(13.5px*var(--txt)*var(--ui)),20px)}
+.card .ds{font-size:min(calc(11.5px*var(--txt)*var(--ui)),17px)}
+.kv{font-size:min(calc(13px*var(--txt)*var(--ui)),20px)}
+.log{font-size:min(calc(12.5px*var(--txt)*var(--ui)),19px)}
+.grid{grid-template-columns:repeat(auto-fill,minmax(min(max(140px,calc(150px*var(--hud))),100%),1fr))}
+.card{min-width:0;flex-wrap:wrap}
+.card img{max-width:100%}
+.kv{flex-wrap:wrap;gap:4px 8px}
+#digHud .chip{overflow-wrap:anywhere;max-width:100%}
+#bubble{overflow-wrap:anywhere}
+.shelfSlot{max-width:22vw;max-height:24vw}
+#side{min-height:0;min-width:0}
+@media (orientation:landscape) and (min-width:640px){
+ #bottom{width:clamp(230px,calc(280px*var(--hud)*var(--ui)),44vw);flex:none}
+ #side{width:clamp(170px,calc(210px*var(--hud)*var(--ui)),22vw)}
+}
 </style>
 </head>
 <body>
@@ -391,7 +437,7 @@ try{var s0=JSON.parse(storeGet(SETKEY)||'null');
  if(s0&&typeof s0==='object'){
   ['ui','btn','txt','hud'].forEach(function(sk){
    var v=s0[sk];
-   if(typeof v==='number'&&isFinite(v))settings[sk]=clamp(Math.round(v),70,160);
+   if(typeof v==='number'&&isFinite(v))settings[sk]=clamp(Math.round(v),40,160);
   });
   if(typeof s0.mute==='boolean')settings.mute=s0.mute;
  }}catch(e){}
@@ -1679,7 +1725,7 @@ function showHelp(){
 function showSettings(){
  function row(id,label){
   return '<div class="kv"><span>'+label+'</span><b id="sv_'+id+'">'+settings[id]+'%</b></div>'+
-   '<input type="range" id="sr_'+id+'" min="70" max="160" step="5" value="'+settings[id]+'">';
+   '<input type="range" id="sr_'+id+'" min="40" max="160" step="5" value="'+settings[id]+'">';
  }
  openModal('<h2>⚙ 設定</h2><div class="body">'+
   row('ui','全体UI')+row('btn','ボタン')+row('txt','文字')+row('hud','HUD・情報')+

@@ -129,4 +129,17 @@ window.__komiResult={resultText:resultText,refresh:refresh,best:loadBest,parseRu
 })();
 </script>
 
+<style id="uiFix20261222">
+/* 出撃/再開など主要ボタンをモーダル下部に常時表示（小さい画面でスクロールしないと
+   開始ボタンが見えない状態を回避） */
+.modal .primary-btn{position:sticky;bottom:8px;z-index:6}
+/* 狭い画面では上部HUDを折り返し、停止/音/ツリー等を横スクロールなしで押せるように */
+@media (max-width:900px){
+ .top-row{flex-wrap:wrap;overflow-x:visible;white-space:normal}
+ .top-row>div{flex-wrap:wrap!important;flex-shrink:1!important;max-width:100%}
+ .top-right-col{flex-wrap:wrap;margin-left:0}
+ .controls-row{flex-wrap:wrap!important;max-width:100%}
+ .top-sliders{max-width:100%;overflow-x:auto}
+}
+</style>
 </body></html>

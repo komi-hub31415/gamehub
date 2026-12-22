@@ -91,6 +91,59 @@ body.ui-big #sideParty,body.ui-big #sideBuild,body.ui-big #sideObjective,body.ui
 }@media (min-width:761px) and (min-height:561px){body.ui-scaled #objective{right:104px;max-width:38%}
 }
 </style>
+
+<style>
+/* UI 40-160% + initial-display fix (2026-12-22).
+   The original settings stylesheet's first selector in each group is
+   prefixed by a stray body.ui-scaled, so #settings{display:none} only
+   applied when UI was scaled; at fresh 100% the panel covered the title. */
+#settings{display:none}
+body.on-title #hud,body.on-title #objective,body.on-title #xpbar,
+body.on-title #buildBar,body.on-title #infoPanel{visibility:hidden}
+body.on-title #overlay{position:fixed;inset:0;z-index:40}
+body.ui-scaled .setBtn,.setBtn{min-height:44px;min-width:44px}
+.setRow input[type=range]{height:44px}
+.setPlate{overflow-y:auto;overflow-x:hidden;touch-action:pan-y}
+#overlay{justify-content:safe center;overflow-y:auto;overflow-x:hidden;touch-action:pan-y}
+#overlay>*{flex:none;max-width:100%}
+#levelup{justify-content:safe center;overflow-y:auto;overflow-x:hidden;touch-action:pan-y}
+#levelup>*{flex:none}
+.actBtn{letter-spacing:.02em;white-space:nowrap;overflow:hidden}
+#btnA{white-space:nowrap}
+#infoPanel{overflow-y:auto;overflow-x:hidden;touch-action:pan-y}
+#dialog{touch-action:pan-y}
+@media (max-width:480px){
+ .setRow{grid-template-columns:84px minmax(0,1fr) 52px;gap:6px}
+}
+@media (orientation:landscape) and (max-height:560px){
+ #sideL,#sideR{overflow-y:auto;overflow-x:hidden;max-height:100%;
+  justify-content:safe center;touch-action:pan-y}
+ body.ui-big #sideParty,body.ui-big #sideBuild,
+ body.ui-big #sideObjective,body.ui-big .sideTitle{display:none}
+ body.ui-scaled #stick,#stick{width:min(calc(128px*var(--sBtn,1)),calc((var(--app-w) - var(--screen-w))/2 - 14px),calc(var(--app-h)*0.52));
+  height:min(calc(128px*var(--sBtn,1)),calc((var(--app-w) - var(--screen-w))/2 - 14px),calc(var(--app-h)*0.52))}
+ .lvCard{min-height:min(calc(118px*var(--sHud,1)),calc(var(--screen-h,300px)*0.64))}
+ .lvCard .ic{width:min(calc(40px*var(--sHud,1)),calc(var(--screen-h,300px)*0.17));
+  height:min(calc(40px*var(--sHud,1)),calc(var(--screen-h,300px)*0.17))}
+}
+body.ui-scaled #btnSkill,body.ui-scaled #btnItem,body.ui-scaled #btnTalk,
+body.ui-scaled #btnDodge,body.ui-scaled #btnGuard{
+ min-width:44px;min-height:44px}
+@media (orientation:portrait) and (max-width:760px){
+ #sideL,#sideR{min-width:0}
+ .btnCluster{grid-template-columns:repeat(3,minmax(0,1fr));width:100%;max-width:100%}
+ body.ui-scaled .btnCluster>#btnSkill,body.ui-scaled .btnCluster>#btnItem,
+ body.ui-scaled .btnCluster>#btnTalk,body.ui-scaled .btnCluster>#btnDodge,
+ body.ui-scaled .btnCluster>#btnGuard,body.ui-scaled .btnCluster>#btnA,
+ .btnCluster>#btnSkill,.btnCluster>#btnItem,.btnCluster>#btnTalk,
+ .btnCluster>#btnDodge,.btnCluster>#btnGuard,.btnCluster>#btnA{
+  width:100%;min-width:44px;min-height:44px}
+}
+@media (orientation:landscape) and (max-height:560px){
+ body.ui-scaled #btnSkill,body.ui-scaled #btnItem,body.ui-scaled #btnTalk,
+ body.ui-scaled #btnDodge,body.ui-scaled #btnGuard{min-width:44px;min-height:44px}
+}
+</style>
 </head>
 <body>
 <div id="wrap"><div id="stage">
@@ -134,10 +187,10 @@ body.ui-big #sideParty,body.ui-big #sideBuild,body.ui-big #sideObjective,body.ui
 <div id="settings"><div class="panel setPlate">
 <h2>⚙ 設定</h2>
 <div class="setSub">UIの大きさを調整できる。スライダーを動かすと即時反映され、<br>設定はこの端末に保存される（実効上限160%）。</div>
-<div class="setRow"><label>全体UI<small>すべての要素</small></label><input type="range" id="setUi" min="70" max="160" step="5" value="100"><span class="val" id="setUiVal">100%</span></div>
-<div class="setRow"><label>ボタン<small>攻撃ボタン・スティック等</small></label><input type="range" id="setBtn" min="70" max="160" step="5" value="100"><span class="val" id="setBtnVal">100%</span></div>
-<div class="setRow"><label>文字<small>HUD・会話・情報の文字</small></label><input type="range" id="setFont" min="70" max="160" step="5" value="100"><span class="val" id="setFontVal">100%</span></div>
-<div class="setRow"><label>HUD・情報<small>バー・地図・アイコン等</small></label><input type="range" id="setHud" min="70" max="160" step="5" value="100"><span class="val" id="setHudVal">100%</span></div>
+<div class="setRow"><label>全体UI<small>すべての要素</small></label><input type="range" id="setUi" min="40" max="160" step="5" value="100"><span class="val" id="setUiVal">100%</span></div>
+<div class="setRow"><label>ボタン<small>攻撃ボタン・スティック等</small></label><input type="range" id="setBtn" min="40" max="160" step="5" value="100"><span class="val" id="setBtnVal">100%</span></div>
+<div class="setRow"><label>文字<small>HUD・会話・情報の文字</small></label><input type="range" id="setFont" min="40" max="160" step="5" value="100"><span class="val" id="setFontVal">100%</span></div>
+<div class="setRow"><label>HUD・情報<small>バー・地図・アイコン等</small></label><input type="range" id="setHud" min="40" max="160" step="5" value="100"><span class="val" id="setHudVal">100%</span></div>
 <div id="setWarn"></div>
 <div class="setBtns"><button onclick="resetSettings()">デフォルトに戻す</button><button class="primary" onclick="closeSettings()">閉じる</button></div>
 </div></div>
@@ -1683,6 +1736,7 @@ party.forEach(m=>{ m.hp=m.maxhp; m.mp=m.maxmp; m.reviveT=0; m.poisonT=0; m.burnT
 if(BUFF.shieldMax>0) BUFF.shieldHp=BUFF.shieldMax;
 }
 function startLoop(){
+document.body.classList.remove('on-title');
 loopCount++; waveMode=false; waveEnemies=[];
 bosses=makeBosses(loopCount); bossesDefeated=0; clearTimer=0;
 healPartyFull();
@@ -1691,6 +1745,7 @@ state='field'; hudCache=''; updateHUD(true);
 toast('★ 深淵'+(loopCount+1)+'周目！ ボスが強化されて復活した（HP×'+(1+loopCount*0.55).toFixed(2)+'）');
 }
 function startWave(){
+document.body.classList.remove('on-title');
 waveMode=true; waveNum=0; waveKills=0; waveEnemies=[]; bosses=[]; bossesDefeated=0; clearTimer=0;
 player.x=36.5*T; player.y=33*T;
 party.forEach((m,i)=>{ m.x=player.x+(i-1)*52; m.y=player.y+34; });
@@ -1700,6 +1755,7 @@ state='field'; hudCache=''; updateHUD(true);
 nextWave();
 }
 function retryWave(){
+document.body.classList.remove('on-title');
 waveNum=0; waveKills=0; waveEnemies=[];
 fieldMonsters=fieldMonsters.filter(e=>e.dead);
 player.x=36.5*T; player.y=33*T;
@@ -1735,6 +1791,7 @@ toast('★ 第'+(waveNum-1)+'波 制圧！ HP25%回復＋強化選択+1');
 hudCache=''; updateHUD(true);
 }
 function restart(){
+document.body.classList.remove('on-title');
 resetGame();
 document.getElementById('overlay').style.display='none';
 state='field';
@@ -2096,12 +2153,12 @@ let uiSettings={...UI_SET_DEF};
 try{ const raw=localStorage.getItem(UI_SET_KEY);
 if(raw){ const p=JSON.parse(raw);
 for(const k of Object.keys(UI_SET_DEF)){ const v=Number(p[k]);
-if(isFinite(v)) uiSettings[k]=Math.min(160,Math.max(70,Math.round(v))); } }
+if(isFinite(v)) uiSettings[k]=Math.min(160,Math.max(40,Math.round(v))); } }
 }catch(e){}
 const UI={btn:1,font:1,hud:1};
 let settingsPrevState=null;
 function applySettings(save){
-const eff=v=>Math.min(1.6,Math.max(0.5,(uiSettings.ui/100)*(v/100)));
+const eff=v=>Math.min(1.6,Math.max(0.4,(uiSettings.ui/100)*(v/100)));
 UI.btn=eff(uiSettings.btn); UI.font=eff(uiSettings.font); UI.hud=eff(uiSettings.hud);
 const root=document.documentElement.style;
 root.setProperty('--sBtn',UI.btn.toFixed(3));
@@ -2130,7 +2187,7 @@ el.style.display='flex'; applySettings(false);
 }
 function closeSettings(){
 const el=document.getElementById('settings'); if(el) el.style.display='none';
-state=(settingsPrevState&&settingsPrevState!=='settings')?settingsPrevState:'field';
+state=(settingsPrevState&&settingsPrevState!=='settings')?settingsPrevState:(document.body.classList.contains('on-title')?'title':'field');
 settingsPrevState=null;
 }
 function resetSettings(){ uiSettings={...UI_SET_DEF}; applySettings(); }
@@ -2222,6 +2279,7 @@ visualViewport.addEventListener('resize',queueFit);
 visualViewport.addEventListener('scroll',queueFit);
 }
 function boot(){
+document.body.classList.add('on-title');
 buildTown();
 prerenderGround();
 resetGame(); fit();
@@ -2232,8 +2290,7 @@ showOverlay('<h1>崩壊都市サバイバルRPG</h1>'
 +'攻撃：J / 攻撃ボタン（3段コンボ・長押し溜め斬り）　スキル：K　アイテム：L<br>'
 +'回避ロール：Shift・C / 回避ボタン（無敵・空中斬り・ジャスト回避）<br>'
 +'ガード/パリィ：X・F長押し / 防御ボタン長押し（直前入力でパリィ）　会話：E<br>'
-+
- +'目的：各エリアに巣くう9体のボスを全て倒そう！<br>レベルアップで強化を3択から選択、ビルドを組んで戦おう<br>全ボス撃破後は深淵周回＆無限ウェーブのエンドコンテンツ</div>'
++'目的：各エリアに巣くう9体のボスを全て倒そう！<br>レベルアップで強化を3択から選択、ビルドを組んで戦おう<br>全ボス撃破後は深淵周回＆無限ウェーブのエンドコンテンツ</div>'
 +'<button onclick="restart()">ゲームスタート</button> <button onclick="openSettings()">⚙ 設定</button>');
 if(AUTOTEST) setTimeout(()=>restart(),200);
 }

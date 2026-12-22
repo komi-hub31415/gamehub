@@ -273,6 +273,44 @@ input[type=range]{width:100%;height:calc(34px*var(--btn));accent-color:#b06a14}
  .hbtn{padding:calc(4px*var(--btn)) calc(6px*var(--btn))}
 }
 </style>
+
+<style>
+/* UI 40-160% + vertical-scroll reachability (2026-12-22) */
+#hud{flex:none;max-height:42dvh;overflow-y:auto;overflow-x:hidden}
+#hud .chip{max-width:100%;white-space:normal}
+.hbtn{min-width:44px;justify-content:center}
+#bottom .panel{overflow-y:auto;overflow-x:hidden}
+#phaseTitle,#phaseSub,#tabs,#cargoBar,#actions{flex:none}
+#content{flex:1 0 auto;min-height:min(140px,32dvh);overflow-y:auto;overflow-x:hidden}
+#actions .bigbtn{min-width:max(44px,min(calc(118px*var(--btn)),100%))}
+.tab{min-width:max(44px,min(calc(52px*var(--btn)),30%))}
+.sbtn{min-width:max(44px,min(calc(64px*var(--btn)),100%))}
+.mrow{flex-wrap:wrap}
+.mrow .mi{flex:1 1 120px}
+.mbtns{width:max(min(calc(122px*var(--btn)),100%),min(140px,100%))}
+.grid{grid-template-columns:repeat(auto-fill,minmax(min(calc(158px*var(--hud)),100%),1fr))}
+.card{flex-wrap:wrap;min-width:0}
+.cargoChips{flex-wrap:wrap;overflow-x:visible}
+.destbtn{min-width:0}
+.destbtn>span{min-width:0;overflow-wrap:anywhere}
+input[type=range]{height:max(44px,calc(34px*var(--btn)))}
+.overlay{overflow-x:hidden}
+.overlay>*{flex:none;max-width:100%}
+.overlay h1{overflow-wrap:anywhere}
+.overlay p{max-width:min(540px,100%)}
+#townName,#mapHint,#travelLabel{white-space:normal;max-width:92%;text-align:center;overflow-wrap:anywhere}
+#modal{overflow-x:hidden}
+#battleRow{flex-wrap:wrap}
+#battleRow img{width:min(calc(132px*var(--hud)),40vw);height:auto}
+.kv{flex-wrap:wrap;gap:4px 8px}
+@media (orientation:landscape) and (min-width:640px){
+ #bottom{width:clamp(240px,calc(310px*var(--hud)*var(--ui)),min(560px,58vw))}
+ #side{width:clamp(160px,calc(215px*var(--hud)*var(--ui)),min(240px,30vw))}
+}
+@media (max-height:430px) and (orientation:landscape){
+ .bigbtn{min-height:max(44px,calc(44px*var(--btn)))}
+}
+</style>
 </head>
 <body>
 <div id="app">
@@ -610,7 +648,7 @@ try{var s0=JSON.parse(storeGet(SETKEY)||'null');
  if(s0&&typeof s0==='object'){
   ['ui','btn','txt','hud'].forEach(function(sk){
    var v=s0[sk];
-   if(typeof v==='number'&&isFinite(v))settings[sk]=clamp(Math.round(v),50,200);
+   if(typeof v==='number'&&isFinite(v))settings[sk]=clamp(Math.round(v),40,160);
   });
   if(typeof s0.mute==='boolean')settings.mute=s0.mute;
  }}catch(e){}
@@ -2745,7 +2783,7 @@ function ledgerHTML(){
 function settingsHTML(){
  function row(key,label){
   return '<div class="kv"><span>'+label+'</span><b id="sv_'+key+'">'+settings[key]+'%</b></div>'+
-   '<input type="range" min="70" max="160" step="5" value="'+settings[key]+
+   '<input type="range" min="40" max="160" step="5" value="'+settings[key]+
    '" data-set="'+key+'">';
  }
  return '<h2>⚙ 設定</h2><div class="body">'+

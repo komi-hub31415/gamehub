@@ -67,4 +67,10 @@ window.__komiResult={resultText:resultText,refresh:refresh,best:best};
 })();
 </script>
 
+<style id="uiFix20261222">
+/* ホーム画面でAUTOバナーが「キャラ変更」等に重なるのを回避（戦闘中は従来位置） */
+body:not(.playing) #autoDirector{top:calc(env(safe-area-inset-top,0px) + 60px)}
+/* ホーム画面でミュートボタンがアバターの下に隠れて押せないのを回避 */
+#muteBtn{z-index:6}
+</style>
 </body></html>

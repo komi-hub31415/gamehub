@@ -117,6 +117,46 @@ html,body{margin:0;padding:0;background:#07061a;color:var(--txtc);overflow:hidde
 #toast{position:absolute;left:50%;bottom:24%;transform:translateX(-50%);z-index:6;pointer-events:none;
  background:rgba(16,12,40,.85);border:1px solid var(--gold);border-radius:10px;padding:6px 14px;
  font-size:calc(14px*var(--txt));font-weight:700;opacity:0;transition:opacity .25s;white-space:nowrap}
+
+/* UI reachability (2026-12-22): settings 40-160%; every button reachable by
+   vertical scroll only, no horizontal scroll, tap targets >=44px. */
+#hud{overflow-y:auto;overflow-x:hidden;min-height:0}
+@media (orientation:portrait){#hud{max-height:52vh}}
+.hudItem{white-space:normal;min-width:0;overflow-wrap:anywhere}
+#crystalWrap{min-width:min(110px,58vw)}
+.chip{min-height:44px}
+.chip .nm{white-space:normal;word-break:break-all;line-height:1.25}
+.iconBtn{min-width:44px;min-height:44px}
+.overlay{padding:8px}
+.panel{max-height:100%;max-width:min(680px,100%);overflow-y:auto;overflow-x:hidden;overflow-wrap:anywhere}
+.panel h1{font-size:min(calc(34px*var(--txt)*var(--ui)),12vw)}
+.panel h2{font-size:min(calc(24px*var(--txt)*var(--ui)),9vw)}
+.mainBtn{min-width:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere;font-size:min(calc(18px*var(--txt)*var(--ui)),7vw)}
+.subBtn{min-width:44px;min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.setRow{flex-wrap:wrap}
+.setRow label{flex:1 1 38%;min-width:0;overflow-wrap:anywhere}
+.setRow input[type=range]{flex:1 1 110px;min-width:0;min-height:44px}
+.setRow .val{flex:0 0 auto;min-width:52px}
+#settingsOv input[type=checkbox]{width:44px!important;height:44px!important;flex:none}
+.upCard{min-width:min(104px,78vw);max-width:100%}
+.upCard img{max-width:100%}
+.actBtn{overflow-wrap:anywhere;font-size:min(calc(12px*var(--txt)),16px)}
+.actBtn.big{font-size:min(calc(15px*var(--txt)),20px)}
+#btns{max-height:calc(100% - 16px)}
+#waveBanner{max-width:96%;white-space:normal;text-align:center;font-size:min(calc(30px*var(--txt)),9vw)}
+#toast{max-width:94%;white-space:normal;text-align:center}
+.panel p{font-size:min(calc(14px*var(--txt)),20px)}
+.panel .small{font-size:min(calc(12px*var(--txt)*var(--ui)),16px)}
+.upCard .t{font-size:min(calc(15px*var(--txt)*var(--ui)),20px)}
+.upCard .d{font-size:min(calc(12px*var(--txt)*var(--ui)),16px)}
+.upCard img{width:min(calc(56px*var(--ui)),64px);height:min(calc(56px*var(--ui)),64px)}
+.hudItem{font-size:min(calc(13px*var(--txt)),20px)}
+.chip .nm{font-size:min(calc(11px*var(--txt)),16px)}
+@media (orientation:landscape){#party{display:grid;grid-template-columns:1fr 1fr}}
+@media (orientation:landscape) and (max-height:430px){
+ .subBtn{min-height:44px}
+ .panel h1{font-size:min(calc(24px*var(--txt)),9vw)}
+}
 </style>
 </head>
 <body>
@@ -176,10 +216,10 @@ html,body{margin:0;padding:0;background:#07061a;color:var(--txtc);overflow:hidde
   <div class="overlay hidden" id="settingsOv">
    <div class="panel" style="text-align:left">
     <h2 style="text-align:center">設定</h2>
-    <div class="setRow"><label>UI全体</label><input type="range" id="setUi" min="70" max="160" step="5"><span class="val" id="valUi"></span></div>
-    <div class="setRow"><label>ボタン</label><input type="range" id="setBtn" min="70" max="160" step="5"><span class="val" id="valBtn"></span></div>
-    <div class="setRow"><label>文字</label><input type="range" id="setTxt" min="70" max="160" step="5"><span class="val" id="valTxt"></span></div>
-    <div class="setRow"><label>HUD（情報表示）</label><input type="range" id="setHud" min="70" max="160" step="5"><span class="val" id="valHud"></span></div>
+    <div class="setRow"><label>UI全体</label><input type="range" id="setUi" min="40" max="160" step="5"><span class="val" id="valUi"></span></div>
+    <div class="setRow"><label>ボタン</label><input type="range" id="setBtn" min="40" max="160" step="5"><span class="val" id="valBtn"></span></div>
+    <div class="setRow"><label>文字</label><input type="range" id="setTxt" min="40" max="160" step="5"><span class="val" id="valTxt"></span></div>
+    <div class="setRow"><label>HUD（情報表示）</label><input type="range" id="setHud" min="40" max="160" step="5"><span class="val" id="valHud"></span></div>
     <div class="setRow"><label>効果音</label><input type="checkbox" id="setSound" style="width:26px;height:26px"></div>
     <div class="setRow"><label>画面揺れ</label><input type="checkbox" id="setShake" style="width:26px;height:26px"></div>
     <div style="text-align:center">
@@ -275,7 +315,7 @@ function storeSet(k,v){memStore[k]=v;try{localStorage.setItem(k,v)}catch(e){}}
 try{var raw=storeGet(SET_KEY);if(raw){var p=JSON.parse(raw);
  if(p&&typeof p==='object'){
   ['ui','btn','txt','hud'].forEach(function(k){
-   if(typeof p[k]==='number'&&isFinite(p[k])&&p[k]>=70&&p[k]<=160)settings[k]=p[k]});
+   if(typeof p[k]==='number'&&isFinite(p[k])&&p[k]>=40&&p[k]<=160)settings[k]=p[k]});
   if(typeof p.sound==='boolean')settings.sound=p.sound;
   if(typeof p.shake==='boolean')settings.shake=p.shake;}}}catch(e){}
 function saveSettings(){storeSet(SET_KEY,JSON.stringify(settings))}
