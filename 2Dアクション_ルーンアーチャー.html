@@ -55,6 +55,13 @@ html.kui-big #startBtn b{white-space:nowrap}
 html.kui-big .hud{width:min(calc(680px*var(--kui-hud-inv)),calc((100vw - 196px)*var(--kui-hud-inv)))!important}
 html.kui-big #extraHud{width:calc((100vw - 196px)*var(--kui-hud-inv))!important}
 html.kui-on #dashBtn,html.kui-on #callBtn{z-index:30}
+@media (max-height:560px){
+ html.kui-big #spdBtn{top:41px!important}
+ html.kui-big #expBtn{top:76px!important}
+ html.kui-big #retireBtn{top:111px!important}
+ html.kui-big #dashBtn{bottom:44px!important}
+ html.kui-big #callBtn{bottom:5px!important}
+}
 
 </style>
 
