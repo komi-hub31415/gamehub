@@ -250,6 +250,11 @@ button.secBtn,#mx,#mapClose{min-height:44px}
 html.komi-ui-small .komi-ui-scaled button,html.komi-ui-small .komi-ui-scaled input,html.komi-ui-small .komi-ui-scaled select{min-height:calc(30px/var(--komi-ui-scale,1))!important;min-width:calc(30px/var(--komi-ui-scale,1));font-size:calc(11px/var(--komi-ui-scale,1))!important}
 #ob,.modalOverlay>div,#gachaModal>div{max-height:calc(94dvh/var(--komi-ui-scale,1))!important;overflow-y:auto!important}
 #ov{overflow-y:auto}
+/* komi-uiscale-patch2 */
+html.komi-ui-large #spellBar{max-width:calc(96vw/var(--komi-ui-scale,1));flex-wrap:wrap;justify-content:center}
+html.komi-ui-large #bars{max-width:calc(62vw/var(--komi-ui-scale,1))}
+html.komi-ui-large #partyHud{max-width:calc(46vw/var(--komi-ui-scale,1))}
+html.komi-ui-large #topBtns{position:relative;z-index:6}
 #komiUiBtn{position:fixed;right:6px;top:46%;z-index:2147483645;min-width:54px;min-height:40px;padding:6px 8px;border-radius:999px;border:1px solid #5fd4c4;background:rgba(8,26,34,.92);color:#e8f6f2;font:700 13px/1.2 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;opacity:.88;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.45);touch-action:manipulation}
 #komiUiBtn:active{opacity:1}
 #komiUiPanel{position:fixed;right:8px;top:50%;transform:translateY(-50%);z-index:2147483646;width:min(300px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow-y:auto;box-sizing:border-box;padding:14px 16px;border-radius:14px;border:1px solid #5fd4c4;background:rgba(8,26,34,.92);color:#e8f6f2;font:400 14px/1.5 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;box-shadow:0 10px 34px rgba(0,0,0,.6);display:none}

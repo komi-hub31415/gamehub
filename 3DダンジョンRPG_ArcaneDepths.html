@@ -771,10 +771,12 @@ html body #skillDockRow>button{height:44px!important;min-height:44px!important}
 html.komi-ui-small .komi-ui-scaled button,html.komi-ui-small .komi-ui-scaled input,html.komi-ui-small .komi-ui-scaled select{min-height:calc(30px/var(--komi-ui-scale,1))!important;min-width:calc(30px/var(--komi-ui-scale,1));font-size:calc(11px/var(--komi-ui-scale,1))!important}
 #appShell>div.fixed>div{max-height:calc(94dvh/var(--komi-ui-scale,1))!important;overflow-y:auto!important}
 #appShell{overflow-y:auto}
-html.komi-ui-large #appShell>header{max-height:calc(20dvh/var(--komi-ui-scale,1));overflow-y:auto}
-html.komi-ui-large #advancedControlBar{max-height:calc(12dvh/var(--komi-ui-scale,1));overflow-y:auto}
-html.komi-ui-large #controlSection{max-height:calc(46dvh/var(--komi-ui-scale,1));overflow-y:auto}
+html.komi-ui-large #appShell>header{max-height:calc(16dvh/var(--komi-ui-scale,1));overflow-y:auto}
+html.komi-ui-large #advancedControlBar{max-height:calc(10dvh/var(--komi-ui-scale,1));overflow-y:auto}
+html.komi-ui-large #controlSection{max-height:calc(40dvh/var(--komi-ui-scale,1));overflow-y:auto}
 #viewportSection{min-height:210px}
+/* komi-uiscale-patch2 */
+html.komi-ui-large #adGachaLauncher,html.komi-ui-large #adExpansionLauncher{left:auto!important;right:calc(8px/var(--komi-ui-scale,1))!important}
 #komiUiBtn{position:fixed;right:6px;top:46%;z-index:2147483645;min-width:54px;min-height:40px;padding:6px 8px;border-radius:999px;border:1px solid #f0b84a;background:rgba(12,18,34,.94);color:#e6ecf7;font:700 13px/1.2 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;opacity:.88;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.45);touch-action:manipulation}
 #komiUiBtn:active{opacity:1}
 #komiUiPanel{position:fixed;right:8px;top:50%;transform:translateY(-50%);z-index:2147483646;width:min(300px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow-y:auto;box-sizing:border-box;padding:14px 16px;border-radius:14px;border:1px solid #f0b84a;background:rgba(12,18,34,.94);color:#e6ecf7;font:400 14px/1.5 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;box-shadow:0 10px 34px rgba(0,0,0,.6);display:none}
