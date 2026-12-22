@@ -177,4 +177,21 @@ window.__komiSave={exportText:exportText,importText:importText,decodeText:decode
 })();
 </script>
 
+
+<style id="ui-fix-2026-12-22">
+@media (max-width:760px){
+  .orb-btn,.orb-btn.orb-spell{width:clamp(44px,11.5vw,48px)!important;height:clamp(44px,11.5vw,48px)!important}
+  .orb-btn.orb-phys,.orb-btn.orb-sig{width:48px!important;height:48px!important}
+  /* Save-transfer button must not cover the normal-attack orb in portrait */
+  #komiSaveBtn{bottom:152px!important}
+}
+#btn-auto-chest,#btn-open-map,#btn-open-runes,#btn-open-menu{width:44px!important;height:44px!important;min-width:44px;min-height:44px}
+#btn-minimap-zoom{width:40px!important;height:40px!important;min-width:40px;min-height:40px}
+#hub-modal button,#war-modal button,#worldmap-modal button{min-height:44px}
+#komiSaveBtn{min-height:44px!important}
+#btn-open-hero{font-size:10px!important;letter-spacing:0!important}
+.orb-btn{line-height:1.05}
+</style>
+<script id="ui-fix-webgl-notice-2026-12-22">(function(){try{var c=document.createElement("canvas");var g=c.getContext("webgl2")||c.getContext("webgl");if(!g){var d=document.createElement("div");d.textContent="WebGLが使用できない環境のため起動できません。WebGL対応のブラウザで開いてください。";d.style.cssText="position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:99995;max-width:min(92vw,560px);padding:12px 16px;border-radius:10px;background:rgba(40,8,16,.94);color:#ffe8ec;border:1px solid #ff6b81;font-weight:700;text-align:center";document.body.appendChild(d);}else{var e=g.getExtension("WEBGL_lose_context");if(e)e.loseContext();}}catch(_){}})();</script>
+
 </body></html>
