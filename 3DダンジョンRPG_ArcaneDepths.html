@@ -700,4 +700,67 @@ html body #heroHudCard{padding:2px 4px!important}
 </script>
 <script>!function(){const t=/^(?:\p{Extended_Pictographic}|\uFE0F|\u200D|\u20E3)+$/u,e=new Map;function n(n){if(n.children.length)return;const o=(n.textContent||"").trim();if(!o||o.length>8||!t.test(o))return;const a=document.createElement("img");a.className="px-ico",a.alt=o,a.src=function(t){if(e.has(t))return e.get(t);const n=document.createElement("canvas");n.width=n.height=48;const o=n.getContext("2d");o.font="40px 'Noto Color Emoji','Apple Color Emoji','Segoe UI Emoji',sans-serif",o.textAlign="center",o.textBaseline="middle",o.fillText(t,24,26);const a=document.createElement("canvas");a.width=a.height=12;const c=a.getContext("2d");c.imageSmoothingEnabled=!0,c.imageSmoothingQuality="high",c.drawImage(n,0,0,12,12);const i=c.getImageData(0,0,12,12),r=i.data;for(let t=0;t<r.length;t+=4)r[t+3]<110?r[t+3]=0:r[t+3]=255;c.putImageData(i,0,0);const d=a.toDataURL("image/png");return e.set(t,d),d}(o),n.textContent="",n.appendChild(a)}function o(t){1===t.nodeType&&(t.matches&&t.matches("span,div,button,td,p,b,strong,i,em,small")&&n(t),t.querySelectorAll&&t.querySelectorAll("span,div,button,td,p,b,strong,i,em,small").forEach(n))}function a(){o(document.body),new MutationObserver((t=>{for(const e of t)"childList"===e.type?(o(e.target),e.addedNodes.forEach((t=>o(t)))):"characterData"===e.type&&e.target.parentElement&&o(e.target.parentElement)})).observe(document.body,{childList:!0,subtree:!0,characterData:!0})}"loading"===document.readyState?document.addEventListener("DOMContentLoaded",a):a()}();
 </script>
-<script>window.addEventListener("blur",(()=>{try{window.dispatchEvent(new KeyboardEvent("keyup",{key:" "})),window.dispatchEvent(new Event("pointerup"))}catch(e){}})),window.addEventListener("pointercancel",(()=>{try{window.dispatchEvent(new Event("pointerup"))}catch(e){}}));</script></body></html>
+<script>window.addEventListener("blur",(()=>{try{window.dispatchEvent(new KeyboardEvent("keyup",{key:" "})),window.dispatchEvent(new Event("pointerup"))}catch(e){}})),window.addEventListener("pointercancel",(()=>{try{window.dispatchEvent(new Event("pointerup"))}catch(e){}}));</script><style data-gb="3d-ui-2026-12-22">
+/* 3D画面可視化調整2026-12-22 group-b: 詳細バーを折りたたみ、操作部を圧縮してキャンバスを拡大。横画面は左=ゲーム画面/右=操作の2カラム */
+body:not(.gb-adv-open) #advancedControlBar{display:none!important}
+#gbAdvToggle{min-height:30px;padding:2px 8px;border-radius:8px;background:#1e293b;border:1px solid #64748b;color:#e2e8f0;font-size:11px;font-weight:700;white-space:nowrap;cursor:pointer}
+#viewportSection{flex:1 1 auto!important;max-height:none!important;min-height:180px!important}
+#controlSection{flex:0 0 auto!important;max-height:none!important;overflow:visible!important;padding:4px 6px!important;gap:3px!important}
+#heroHudCard{min-height:0!important;padding:3px 6px!important}
+html body #heroHudCard .hero-portrait-sm{width:28px!important;height:28px!important;flex:0 0 28px!important}
+html body #appShell #skillDockRow{grid-template-columns:repeat(8,minmax(0,1fr))!important;gap:3px!important;padding:2px!important;margin:0!important}
+html body #skillDockRow>button{height:44px!important;min-height:44px!important}
+#btnStaffStrike,#btnManaStep{min-height:38px!important}
+#thumbTouchPad{height:38px!important}
+#minimapCanvas{width:56px!important;height:56px!important}
+#minimapContainer{padding:3px!important}
+#enemyTargetCard{max-width:min(48vw,230px)!important}
+#adGachaLauncher,#adExpansionLauncher{min-height:32px!important;padding:5px 10px!important;opacity:.92}
+#gbHeroRow{display:flex;gap:4px;align-items:stretch}
+#gbHeroRow #heroHudCard{flex:1 1 auto;min-width:0}
+#gbLauncherCol{display:flex;flex-direction:column;gap:3px;width:78px;flex:0 0 78px}
+#gbLauncherCol button{position:static!important;flex:1;min-height:26px!important;padding:2px 4px!important;font-size:11px!important}
+@media (max-width:900px){
+ header{padding:3px 4px!important;gap:3px!important}
+ header button{min-height:28px!important;font-size:10.5px!important;padding:2px 5px!important}
+ #gbAdvToggle{min-height:28px}
+}
+@media (max-height:500px) and (min-width:700px){
+ #appShell{display:grid!important;grid-template-columns:minmax(0,1fr) 352px;grid-template-rows:auto minmax(0,1fr);grid-template-areas:"view head" "view ctrl";height:100dvh}
+ #appShell>header{grid-area:head;flex-wrap:wrap!important;overflow:visible!important}
+ #viewportSection{grid-area:view;height:100%!important;min-height:0!important}
+ #controlSection{grid-area:ctrl;height:100%;overflow-y:auto!important;justify-content:flex-start!important}
+ #advancedControlBar{position:fixed!important;top:8px;left:8px;right:362px;z-index:60;flex-wrap:wrap!important;white-space:normal!important;overflow:visible!important;border:1px solid #475569;border-radius:10px}
+ html body #appShell #skillDockRow{grid-template-columns:repeat(8,minmax(0,1fr))!important}
+ html body #skillDockRow>button{height:44px!important;min-height:44px!important}
+ header button{min-height:26px!important}
+ #gbAdvToggle{min-height:26px}
+
+}
+</style>
+<script>
+/* group-b UI: 詳細バー(周回速度/敵Lv/視点等)折りたたみトグル。ロジック・セーブ不変 */
+(function(){
+ var bar=document.getElementById('advancedControlBar'); if(!bar) return;
+ var btn=document.createElement('button'); btn.type='button'; btn.id='gbAdvToggle';
+ function label(){ btn.textContent=document.body.classList.contains('gb-adv-open')?'⚙ 閉じる':'⚙ 詳細'; }
+ if(window.innerWidth>900 && window.innerHeight>500) document.body.classList.add('gb-adv-open');
+ label();
+ btn.addEventListener('click',function(){ document.body.classList.toggle('gb-adv-open'); label(); window.dispatchEvent(new Event('resize')); });
+ var header=document.querySelector('#appShell>header');
+ if(header){ var divs=header.querySelectorAll(':scope>div'); (divs[divs.length-1]||header).appendChild(btn); }
+ function moveLaunchers(){
+   var g=document.getElementById('adGachaLauncher'),x=document.getElementById('adExpansionLauncher'),hero=document.getElementById('heroHudCard');
+   if(!g||!x||!hero) return false;
+   if(document.getElementById('gbLauncherCol')) return true;
+   var row=document.createElement('div'); row.id='gbHeroRow';
+   hero.parentNode.insertBefore(row,hero); row.appendChild(hero);
+   var col=document.createElement('div'); col.id='gbLauncherCol';
+   col.appendChild(g); col.appendChild(x); row.appendChild(col);
+   window.dispatchEvent(new Event('resize')); return true;
+ }
+ var tries=0; var iv=setInterval(function(){ if(moveLaunchers()||++tries>20) clearInterval(iv); },250);
+ window.addEventListener('load',function(){ setTimeout(function(){window.dispatchEvent(new Event('resize'));},60); });
+})();
+</script>
+</body></html>
