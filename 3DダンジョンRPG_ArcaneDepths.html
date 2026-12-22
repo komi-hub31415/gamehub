@@ -777,6 +777,10 @@ html.komi-ui-large #controlSection{max-height:calc(40dvh/var(--komi-ui-scale,1))
 #viewportSection{min-height:210px}
 /* komi-uiscale-patch2 */
 html.komi-ui-large #adGachaLauncher,html.komi-ui-large #adExpansionLauncher{left:auto!important;right:calc(8px/var(--komi-ui-scale,1))!important}
+/* komi-uiscale-patch3 */
+html.komi-ui-large #gbHeroRow{flex-wrap:wrap}
+html.komi-ui-large #heroHudCard{max-width:calc(68vw/var(--komi-ui-scale,1));min-width:0}
+html.komi-ui-large #gbLauncherCol{width:auto;flex:1 1 auto;flex-direction:row}
 #komiUiBtn{position:fixed;right:6px;top:46%;z-index:2147483645;min-width:54px;min-height:40px;padding:6px 8px;border-radius:999px;border:1px solid #f0b84a;background:rgba(12,18,34,.94);color:#e6ecf7;font:700 13px/1.2 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;opacity:.88;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.45);touch-action:manipulation}
 #komiUiBtn:active{opacity:1}
 #komiUiPanel{position:fixed;right:8px;top:50%;transform:translateY(-50%);z-index:2147483646;width:min(300px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow-y:auto;box-sizing:border-box;padding:14px 16px;border-radius:14px;border:1px solid #f0b84a;background:rgba(12,18,34,.94);color:#e6ecf7;font:400 14px/1.5 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;box-shadow:0 10px 34px rgba(0,0,0,.6);display:none}
