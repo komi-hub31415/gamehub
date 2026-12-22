@@ -41,4 +41,140 @@
 </script>
 <script data-module="src/11_main.js">!function(e){"use strict";const t=e.MS_OMEGA=e.MS_OMEGA||{},o=1/30;t.App=new class{constructor(){this.started=!1,this.lastTime=0,this.accum=0,this.autosaveTimer=0}async boot(){const o=t.SaveManager.load();t.state=o.state,t.Meta.refreshDailyAndWeekly(t.state);const s=document.getElementById("title-screen"),a=e.MS_BUNDLED_GENERATED&&e.MS_BUNDLED_GENERATED.GEN_TITLE_KV||"assets/generated/title_key_visual.jpg";s&&(s.style.backgroundImage=`url("${a}")`);const r=document.getElementById("title-load-fill"),n=document.getElementById("title-load-msg");await t.Assets.init(((e,t)=>{r&&(r.style.width=`${e}%`),n&&(n.textContent=t)}));const l=document.getElementById("webgl-canvas");t.World.init(l),t.Combat.init(t.World.scene),t.Defense.init(t.World.scene),t.Survivor&&t.Survivor.init(t.World.scene),t.Dungeon.init(t.World.scene),t.Story.init(t.World.scene),t.UI.init();const i=document.getElementById("btn-start-game");i&&i.addEventListener("click",(()=>{t.Audio.init(),s&&s.classList.add("hidden"),this.started=!0;const e=t.Meta.applyOfflineProgress(Date.now());e.applied?t.UI.showToast(`オフライン経過(${Math.floor(e.elapsedSec/60)}分): +${t.SafeNum.fmt(e.gold,0)}G / +${t.SafeNum.fmt(e.shards,0)}結晶`):o.recoveredFromBackup&&t.UI.showToast("セーブをバックアップから自動復元しました"),t.state.progression.chapterIntroSeen[0]||t.Story.triggerChapterIntro(0)})),e.addEventListener("resize",(()=>t.World.resize())),this.lastTime=performance.now(),requestAnimationFrame((e=>this._loop(e)))}enterContinentalDungeon(e){t.state.dungeon.returnPos={x:e.x,z:e.z+10};const o=Math.max(e.startFloor||1,t.state.dungeon.floor||1);this.switchMode("dungeon",o),t.UI.showToast(`${e.name} へ降下しました (B${o}F)`)}exitDungeonToContinent(){const e=t.state.dungeon.returnPos||{x:t.INITIAL_SPAWN.x,z:t.INITIAL_SPAWN.z};this.switchMode("explore"),t.state.player.x=e.x,t.state.player.z=e.z,t.state.player.y=t.World.getHeight(e.x,e.z),t.World.updateChunks(e.x,e.z),t.UI.showToast("地上大陸へ帰還しました")}startContinentalWar(e,o=!1){t.state.defense.returnPos={x:t.state.player.x,z:t.state.player.z},this.switchMode("defense",e,o),t.UI.showToast("防衛戦 開戦！WASDで前線に立ち、味方へ号令を下せ！")}exitWarToContinent(){const e=t.state.defense.returnPos||{x:t.INITIAL_SPAWN.x,z:t.INITIAL_SPAWN.z};this.switchMode("explore"),t.state.player.x=e.x,t.state.player.z=e.z,t.state.player.y=t.World.getHeight(e.x,e.z),t.Combat.clearAllEnemies(),t.World.updateChunks(e.x,e.z),t.UI.showToast("防衛戦線からアストリアへ帰還しました")}startSurvivorMode(){t.state.survivor||(t.state.survivor={bestWave:0,bestKills:0,totalRuns:0,totalKills:0,returnPos:null}),t.state.survivor.returnPos={x:t.state.player.x,z:t.state.player.z},this.switchMode("survivor","start")}exitSurvivorToContinent(){const e=t.state.survivor&&t.state.survivor.returnPos||{x:t.INITIAL_SPAWN.x,z:t.INITIAL_SPAWN.z};this.switchMode("explore"),t.state.player.x=e.x,t.state.player.z=e.z,t.state.player.y=t.World.getHeight(e.x,e.z),t.Combat.clearAllEnemies(),t.World.updateChunks(e.x,e.z),t.UI.showToast("俯瞰サバイバー戦域から街へ帰還しました")}onPlayerDefeated(){const e=t.state,o=t.Combat.getPlayerComputedStats(e);if("dungeon"===e.activeMode&&t.Dungeon&&!t.Dungeon.isLabMode&&e.dungeon&&e.dungeon.autoRun)return e.player.hp=o.maxHp,e.player.kj=o.maxKj,e.player.heat=0,e.dungeon.activeBlessings=[],t.Combat.hurtInvulnTimer=1.5,t.Dungeon.enterFloor(1),void t.bus.emit("ui:toast",{text:"【迷宮オート周回】力尽きたためB1Fから自動で再出撃しました！"});"explore"!==e.activeMode&&this.switchMode("explore"),e.player.x=t.INITIAL_SPAWN.x,e.player.z=t.INITIAL_SPAWN.z,e.player.y=t.World.getHeight(e.player.x,e.player.z),e.player.hp=o.maxHp,e.player.kj=o.maxKj,e.player.heat=0,e.player.swarmStack=0,t.Combat.isFlying=!1,t.Combat.isFlyBoosting=!1,t.Combat.flyBoostHeld=!1,t.Combat.flyBoostBurstTimer=0,t.Combat.glideFall=!1,t.Combat.playerVy=0,t.Combat.isGrounded=!0,t.Combat.hurtInvulnTimer=1.5,t.Combat.clearAllEnemies(),t.World.updateChunks(e.player.x,e.player.z),t.UI&&t.UI.showRespawnVeil&&t.UI.showRespawnVeil(),t.bus.emit("player:respawned",{x:e.player.x,y:e.player.y,z:e.player.z}),t.UI.syncHud(!0)}switchMode(e,o=null,s=!1){const a=t.state.activeMode;if(a!==e||o){if("defense"===a&&t.Defense.exit(),"survivor"===a&&t.Survivor&&t.Survivor.exit(),"dungeon"!==a&&"lab"!==a||t.Dungeon.exit(),"dungeon"!==e&&"lab"!==e&&"survivor"!==e||(t.Combat.isFlying=!1,t.Combat.isFlyBoosting=!1,t.Combat.flyBoostHeld=!1,t.Combat.flyBoostBurstTimer=0,t.Combat.glideFall=!1,t.Combat.flyAscendHeld=!1,t.Combat.flyDescendHeld=!1),t.state.activeMode=e,t.World.worldGroup&&(t.World.worldGroup.visible="explore"===e),t.Combat.group&&(t.Combat.group.visible=!0),t.Story.group&&(t.Story.group.visible="explore"===e),t.World.scene)if("dungeon"===e||"lab"===e){const o="lab"===e?726568:461330;t.World.scene.background.setHex(o),t.World.scene.fog.color.setHex(o)}else if("survivor"===e)t.World.scene.background.setHex(725798),t.World.scene.fog.color.setHex(725798);else if("defense"===e)t.World.scene.background.setHex(2635854),t.World.scene.fog.color.setHex(2635854);else{const e=t.World.getBiome(t.state.player.x,t.state.player.z);t.World.scene.background.setHex(e.fogHex),t.World.scene.fog.color.setHex(e.fogHex)}"explore"===e?(t.state.player.y=t.World.getSurfaceHeight(t.state.player.x,t.state.player.z,t.state.player.y),t.Audio&&t.Audio.setTrack("field")):"dungeon"===e?t.Dungeon.enterFloor(o||t.state.dungeon.floor||1):"lab"===e?t.Dungeon.enterComboLab():"defense"===e?t.Defense.enter(o||t.state.defense.selectedTopologyId,s):"survivor"===e&&t.Survivor&&t.Survivor.enter(),t.bus.emit("mode:change",{from:a,to:e}),t.UI.syncHud(!0)}}warpToSite(e){const o=t.DATA.WORLD_SITES.find((t=>t.id===e)),s=!o&&(t.DATA.SYMBOL_ENCOUNTERS||[]).find((t=>t.id===e)),a=!o&&!s&&(t.DATA.WORLD_CHESTS||[]).find((t=>t.id===e)),r=!o&&!s&&!a&&(t.Ecology?.EXPANSION_REGIONS||[]).find((t=>t.id===e));if(!(o||s||a||r))return;let n,l,i,d;if("explore"!==t.state.activeMode&&this.switchMode("explore"),o){const e=t.World.getSitePosition(o),s="megastructure"===o.type?26:9;n=e.x,i=e.z+s,l=o.floating||void 0!==o.yOverride?e.y:t.World.getHeight(n,i),d=o.name,t.state.progression.unlockedWaystones.includes(o.id)||t.state.progression.unlockedWaystones.push(o.id)}else s?(n=s.x,i=s.z+18,l=t.World.getHeight(n,i),d=s.title.startsWith("★")?s.title:`★ ${s.title}`):a?(n=a.x,i=a.z+5.5,l=void 0!==a.yOverride?a.yOverride:t.World.getHeight(n,i),d=`宝箱付近：${a.name}`):(n=r.x+("reg_cascade_falls_gorge"===r.id?8:0),i=r.z+("reg_world_tree_sanctuary"===r.id?32:"reg_karst_limestone_grotto"===r.id?26:22),l=Math.max((t.World.WATER_LEVEL||-.35)+.2,t.World.getHeight(n,i)),d=`自然領域：${r.name}`);t.state.player.x=n,t.state.player.y=l,t.state.player.z=i,t.World.updateChunks(n,i),t.Combat&&t.Combat.syncSymbolEnemies&&t.Combat.syncSymbolEnemies(n,i),t.Audio&&t.Audio.play("fusion"),t.UI.showToast(`星脈ワープ：【${d}】へ到着`),t.bus.emit("world:warp",{x:n,y:l,z:i}),t.UI.syncHud(!0)}_loop(e){requestAnimationFrame((e=>this._loop(e)));const s=Math.min(.1,Math.max(.001,(e-this.lastTime)/1e3));if(this.lastTime=e,!this.started)return t.Combat.camYaw+=.08*s,t.World.update(s,t.state.player.x,t.state.player.y,t.state.player.z),void(t.World.renderer&&t.World.scene&&t.World.camera&&t.World.renderer.render(t.World.scene,t.World.camera));const a=t.Combat.smartAim.active?.1:1,r=t.state.settings.speedMult||1,n=Boolean(r>=10&&(t.state.settings.autoChest&&"explore"===t.state.activeMode||t.state.dungeon&&t.state.dungeon.autoRun&&"dungeon"===t.state.activeMode))?r>=1e3?8:r>=100?6:5:4,l=Math.min(n,r)*a,i=r>l&&!t.Combat.smartAim.active&&"lab"!==t.state.activeMode?r-l:0;this.accum=Math.min(this.accum+s*l,8*o);let d=0;for(;this.accum>=o&&d<8;)this._stepLogical(o),this.accum-=o,d++;i>0&&t.Meta.stepIdleAccelerated(s*i),t.World.renderer&&t.World.scene&&t.World.camera&&t.World.renderer.render(t.World.scene,t.World.camera),t.UI.renderOverlayAndMinimap(s),t.UI.syncHud(!1),t.Story.activeDialogue&&t.UI.renderDialogue(),this.autosaveTimer+=s,this.autosaveTimer>=25&&(this.autosaveTimer=0,t.SaveManager.save(t.state))}_stepLogical(e){const o=t.state.activeMode;t.Combat.step(e),"defense"===o?t.Defense.step(e):"survivor"===o?t.Survivor&&t.Survivor.step(e):"explore"===o?(t.World.update(e,t.state.player.x,t.state.player.y,t.state.player.z),t.Story.step(e)):"dungeon"!==o&&"lab"!==o||t.Dungeon.step(e)}},"undefined"!=typeof document&&("loading"===document.readyState?document.addEventListener("DOMContentLoaded",(()=>t.App.boot())):t.App.boot())}("undefined"!=typeof window?window:globalThis);
 </script>
-<script>(()=>{"use strict";const P="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";["ult-cutin-img","dlg-portrait-img"].forEach((i=>{const e=document.getElementById(i);e&&!e.getAttribute("src")&&(e.src=P)}));window.__resolveAsset=window.__resolveAsset||(u=>{if(!u||u.startsWith("data:"))return u;const B=window.MS_BUNDLED_ASSETS||{};if(B[u])return B[u];const G=window.MS_BUNDLED_GENERATED||{};for(const v of Object.values(G)){if(typeof v==="string"&&u.includes("title_key_visual"))return v}return u});document.addEventListener("visibilitychange",(()=>{if(document.hidden)try{window.dispatchEvent(new Event("blur"))}catch(e){}}))})();</script></body></html>
+<script>(()=>{"use strict";const P="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";["ult-cutin-img","dlg-portrait-img"].forEach((i=>{const e=document.getElementById(i);e&&!e.getAttribute("src")&&(e.src=P)}));window.__resolveAsset=window.__resolveAsset||(u=>{if(!u||u.startsWith("data:"))return u;const B=window.MS_BUNDLED_ASSETS||{};if(B[u])return B[u];const G=window.MS_BUNDLED_GENERATED||{};for(const v of Object.values(G)){if(typeof v==="string"&&u.includes("title_key_visual"))return v}return u});document.addEventListener("visibilitychange",(()=>{if(document.hidden)try{window.dispatchEvent(new Event("blur"))}catch(e){}}))})();</script><!-- komi-improve-2026-12-22 oldgames -->
+<script>
+(function(){
+"use strict";
+var GAME_ID="magion-sovereign";
+function fnv1a(str){
+  var h=0x811c9dc5;
+  for(var i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0; }
+  return ("0000000"+h.toString(16)).slice(-8);
+}
+function b64urlEncode(str){
+  var bin=unescape(encodeURIComponent(str));
+  return btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function b64urlDecode(s){
+  s=s.replace(/-/g,"+").replace(/_/g,"/");
+  while(s.length%4) s+="=";
+  return decodeURIComponent(escape(atob(s)));
+}
+function envelope(jsonStr){
+  return "KOMISAVE1."+GAME_ID+"."+b64urlEncode(jsonStr)+"."+fnv1a(jsonStr);
+}
+function decodeText(text){
+  text=String(text||"").trim();
+  if(!text) throw new Error("テキストが空です");
+  if(text.charAt(0)==="{"){ return {json:text, obj:JSON.parse(text), raw:true}; }
+  var parts=text.split(".");
+  if(parts.length!==4 || parts[0]!=="KOMISAVE1") throw new Error("形式が違います（KOMISAVE1.… のテキストを貼ってください）");
+  if(parts[1]!==GAME_ID) throw new Error("別のゲームのセーブテキストです（"+parts[1]+"）");
+  var json;
+  try{ json=b64urlDecode(parts[2]); }catch(e){ throw new Error("テキストが壊れています（復号できません）"); }
+  if(fnv1a(json)!==parts[3]) throw new Error("チェックサム不一致：テキストが壊れているか、途中で切れています");
+  return {json:json, obj:JSON.parse(json), raw:false};
+}
+
+function adapterExport(){
+  var MS=window.MS_OMEGA;
+  if(MS&&MS.state) return JSON.parse(JSON.stringify(MS.state));
+  var raw=null; try{ raw=localStorage.getItem("ms_omega_save_main_v3"); }catch(e){}
+  if(raw) return JSON.parse(raw);
+  throw new Error("書き出せるセーブがありません（初期化待ちの可能性）");
+}
+function adapterValidate(obj){
+  if(!obj||typeof obj!=="object"||Array.isArray(obj)) return "オブジェクトではありません";
+  if(typeof obj.saveVersion!=="number") return "saveVersionがありません（MAGION SOVEREIGNのセーブではない可能性）";
+  if(obj.saveVersion>4) return "新しいバージョン（saveVersion "+obj.saveVersion+"）のセーブです。この版（4）では読めません";
+  if(!obj.currencies||typeof obj.currencies!=="object") return "currenciesがありません";
+  if(!obj.progression||typeof obj.progression!=="object") return "progressionがありません";
+  return null;
+}
+function adapterImport(obj){
+  var MS=window.MS_OMEGA;
+  if(!MS||!MS.SaveManager) throw new Error("ゲームの初期化が終わっていません");
+  var migrated=MS.SaveManager.migrateSave(JSON.parse(JSON.stringify(obj)));
+  if(!migrated||typeof migrated!=="object") throw new Error("移行処理に失敗しました");
+  MS.SaveManager.save(migrated);
+  return {ok:true,needsReload:true,message:"直前のセーブはバックアップ世代に退避しました。再読み込みします。"};
+}
+
+function exportText(){
+  var obj=adapterExport();
+  var json=JSON.stringify(obj);
+  if(!json || json.length<10) throw new Error("書き出せるセーブがありません");
+  var err=adapterValidate(obj);
+  if(err) throw new Error("現在のセーブを検証できませんでした："+err);
+  return envelope(json);
+}
+function importText(text){
+  var dec=decodeText(text);
+  var err=adapterValidate(dec.obj);
+  if(err) throw new Error("セーブ内容が不正です："+err);
+  return adapterImport(dec.obj, dec.json) || {ok:true};
+}
+function setup(){
+  if(document.getElementById("komiSaveBtn")) return;
+  var btn=document.createElement("button");
+  btn.type="button"; btn.id="komiSaveBtn"; btn.textContent="💾 セーブ移行";
+  btn.style.cssText="position:fixed;left:8px;bottom:8px;z-index:99990;padding:8px 10px;font-size:12px;font-weight:700;"+
+    "color:#e8f4ff;background:rgba(10,18,32,.82);border:1px solid rgba(140,200,255,.55);border-radius:8px;cursor:pointer;";
+  document.body.appendChild(btn);
+  var panel=document.createElement("div");
+  panel.id="komiSavePanel";
+  panel.style.cssText="position:fixed;inset:0;z-index:99991;display:none;align-items:center;justify-content:center;"+
+    "background:rgba(0,0,0,.62);padding:14px;box-sizing:border-box;";
+  panel.innerHTML=
+    '<div style="width:min(560px,100%);max-height:92vh;overflow:auto;background:#101a2c;color:#e8f4ff;'+
+    'border:1px solid rgba(140,200,255,.55);border-radius:12px;padding:16px;box-sizing:border-box;font-size:13px;line-height:1.6;">'+
+    '<div style="font-size:16px;font-weight:900;margin-bottom:6px;">セーブデータ書き出し／読み込み</div>'+
+    '<div style="opacity:.85;margin-bottom:8px;">現在の状態をチェックサム付きテキストで書き出します。読み込み時は直前のセーブをバックアップ世代へ退避してから置き換え、再読み込みします。</div>'+
+    '<textarea id="komiSaveText" spellcheck="false" placeholder="書き出しボタンを押すか、セーブテキストをここに貼り付けてください" '+
+    'style="width:100%;height:110px;box-sizing:border-box;background:#0a1220;color:#cfe8ff;border:1px solid rgba(140,200,255,.4);border-radius:8px;padding:8px;font-size:11px;"></textarea>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">'+
+    '<button type="button" id="komiSaveExport" style="flex:1;min-height:44px;font-weight:800;">書き出し</button>'+
+    '<button type="button" id="komiSaveCopy" style="flex:1;min-height:44px;font-weight:800;">コピー</button>'+
+    '<button type="button" id="komiSaveImport" style="flex:1;min-height:44px;font-weight:800;">読み込み</button>'+
+    '<button type="button" id="komiSaveClose" style="flex:1;min-height:44px;">閉じる</button></div>'+
+    '<div id="komiSaveStatus" style="margin-top:10px;min-height:20px;font-weight:700;"></div></div>';
+  document.body.appendChild(panel);
+  var ta=panel.querySelector("#komiSaveText");
+  var status=panel.querySelector("#komiSaveStatus");
+  function setStatus(msg,ok){ status.textContent=msg; status.style.color=ok?"#8dffb0":"#ffb0b0"; }
+  btn.addEventListener("click",function(){ panel.style.display="flex"; setStatus("",true); });
+  panel.querySelector("#komiSaveClose").addEventListener("click",function(){ panel.style.display="none"; });
+  panel.querySelector("#komiSaveExport").addEventListener("click",function(){
+    try{ ta.value=exportText(); ta.focus(); ta.select();
+      setStatus("書き出しました（"+ta.value.length+"文字）。コピーして保管してください。",true);
+    }catch(e){ setStatus("書き出し失敗："+e.message,false); }
+  });
+  panel.querySelector("#komiSaveCopy").addEventListener("click",function(){
+    if(!ta.value){ setStatus("先に書き出すか、テキストを貼ってください。",false); return; }
+    ta.focus(); ta.select();
+    function fallback(){ try{ document.execCommand("copy"); setStatus("コピーしました。",true); }
+      catch(e){ setStatus("コピーできませんでした。テキストを長押しで選択してください。",false); } }
+    if(navigator.clipboard&&navigator.clipboard.writeText)
+      navigator.clipboard.writeText(ta.value).then(function(){setStatus("コピーしました。",true);},fallback);
+    else fallback();
+  });
+  panel.querySelector("#komiSaveImport").addEventListener("click",function(){
+    var dec;
+    try{ dec=decodeText(ta.value);
+      var err=adapterValidate(dec.obj);
+      if(err) throw new Error("セーブ内容が不正です："+err);
+    }catch(e){ setStatus("読み込み中止（現在のセーブは変更していません）："+e.message,false); return; }
+    if(!window.confirm("現在のセーブを、貼り付けたセーブで置き換えます。よろしいですか？")) return;
+    try{
+      var res=importText(ta.value);
+      setStatus("読み込みました。"+(res&&res.message?res.message:""),true);
+      if(res&&res.needsReload) setTimeout(function(){ location.reload(); },900);
+    }catch(e){ setStatus("読み込み失敗："+e.message+"（現在のセーブが残っているか確認してください）",false); }
+  });
+}
+if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",setup); else setup();
+window.__komiSave={exportText:exportText,importText:importText,decodeText:decodeText,envelope:envelope};
+})();
+</script>
+
+</body></html>
