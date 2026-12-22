@@ -159,6 +159,12 @@ header .icon-btn{min-height:26px!important;font-size:10.5px!important;padding:2p
 html.komi-ui-small .komi-ui-scaled button,html.komi-ui-small .komi-ui-scaled input,html.komi-ui-small .komi-ui-scaled select{min-height:calc(30px/var(--komi-ui-scale,1))!important;min-width:calc(30px/var(--komi-ui-scale,1));font-size:calc(11px/var(--komi-ui-scale,1))!important}
 .modal-box,.overlay-card{max-height:calc(94dvh/var(--komi-ui-scale,1))!important;overflow-y:auto!important}
 html,body{overflow-x:hidden}
+/* komi-uiscale-patch2 */
+canvas#game{height:clamp(240px,54dvh,560px)!important}
+@media (max-width:380px){canvas#game{height:clamp(220px,46dvh,520px)!important}}
+@media (max-height:500px){canvas#game{height:min(284px,72dvh)!important}}
+@media (min-width:1000px){canvas#game{height:clamp(400px,68dvh,760px)!important}}
+html.komi-ui-small #hd2dCamBar,html.komi-ui-large #hd2dCamBar{flex-wrap:wrap;max-width:calc(96vw/var(--komi-ui-scale,1))}
 #komiUiBtn{position:fixed;right:6px;top:46%;z-index:2147483645;min-width:54px;min-height:40px;padding:6px 8px;border-radius:999px;border:1px solid #00c9a7;background:rgba(8,20,28,.94);color:#e2f4ef;font:700 13px/1.2 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;opacity:.88;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.45);touch-action:manipulation}
 #komiUiBtn:active{opacity:1}
 #komiUiPanel{position:fixed;right:8px;top:50%;transform:translateY(-50%);z-index:2147483646;width:min(300px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow-y:auto;box-sizing:border-box;padding:14px 16px;border-radius:14px;border:1px solid #00c9a7;background:rgba(8,20,28,.94);color:#e2f4ef;font:400 14px/1.5 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;box-shadow:0 10px 34px rgba(0,0,0,.6);display:none}
