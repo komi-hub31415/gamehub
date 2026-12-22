@@ -716,6 +716,125 @@ function modalChoice(title,bodyHTML,choices){
  });
 }
 
+
+/* ===== komiNG: result copy / self-best / save transfer (2026-12-22) =====
+   Best records live in their own storage keys (never inside the game
+   save), so old/broken saves cannot break them and vice versa. */
+var komiNG={lastResultText:''};
+komiNG.esc=function(t){return String(t==null?'':t).replace(/&/g,'&amp;')
+ .replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')};
+komiNG.num=function(v){return (typeof v==='number'&&isFinite(v))?v:0};
+komiNG.bestLoad=function(key){
+ try{var b=JSON.parse((storeGet(key))||'null');
+  return (b&&typeof b==='object'&&!Array.isArray(b))?b:{}}catch(e){return {}}};
+komiNG.bestSave=function(key,b){try{storeSet(key,JSON.stringify(b))}catch(e){}};
+komiNG.copy=function(text,btn){
+ function done(ok){if(!btn)return;
+  var o=btn.getAttribute('data-label')||btn.textContent;
+  btn.setAttribute('data-label',o);
+  btn.textContent=ok?'コピーしたよ！':'下の文を選択してコピーしてね';
+  setTimeout(function(){btn.textContent=o},2400)}
+ function fallback(){try{
+   var ta=document.createElement('textarea');ta.value=text;
+   ta.style.position='fixed';ta.style.top='0';ta.style.opacity='0';
+   document.body.appendChild(ta);ta.focus();ta.select();
+   try{ta.setSelectionRange(0,text.length)}catch(e){}
+   var ok=!!(document.execCommand&&document.execCommand('copy'));
+   document.body.removeChild(ta);done(ok);
+  }catch(e){done(false)}}
+ try{
+  if(navigator.clipboard&&navigator.clipboard.writeText&&window.isSecureContext){
+   navigator.clipboard.writeText(text).then(function(){done(true)},fallback);
+  }else fallback();
+ }catch(e){fallback()}};
+komiNG.resultHTML=function(text,bestLine,btnCls){
+ komiNG.lastResultText=text;
+ return '<div class="komiNG-result" style="margin:10px auto;max-width:520px;text-align:left">'
+ +'<textarea readonly rows="3" class="komiNG-text" aria-label="結果テキスト" '
+ +'style="width:100%;box-sizing:border-box;resize:vertical;border-radius:10px;'
+ +'padding:8px;font-size:calc(13px*var(--txt,1));line-height:1.5">'
+ +komiNG.esc(text)+'</textarea>'
+ +(bestLine?'<div style="font-size:calc(13px*var(--txt,1));margin:6px 2px">'
+   +komiNG.esc(bestLine)+'</div>':'')
+ +'<button type="button" class="'+btnCls+' komiNG-copy">📋 結果をコピー</button></div>'};
+komiNG.bindCopy=function(root){
+ var scope=root||document;
+ Array.prototype.forEach.call(scope.querySelectorAll('.komiNG-result'),function(box){
+  var btn=box.querySelector('.komiNG-copy'),ta=box.querySelector('.komiNG-text');
+  if(btn&&ta&&!btn.getAttribute('data-bound')){
+   btn.setAttribute('data-bound','1');
+   btn.onclick=function(){komiNG.copy(ta.value,btn)};
+   ta.onclick=function(){ta.select()};
+  }});};
+komiNG.fnv=function(str){var h=0x811c9dc5;
+ for(var i=0;i<str.length;i++){h^=str.charCodeAt(i);
+  h=Math.imul(h,0x01000193)>>>0}
+ return ('0000000'+h.toString(16)).slice(-8)};
+komiNG.b64e=function(str){
+ return btoa(unescape(encodeURIComponent(str)))
+  .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+komiNG.b64d=function(s){s=String(s).replace(/-/g,'+').replace(/_/g,'/');
+ while(s.length%4)s+='=';return decodeURIComponent(escape(atob(s)))};
+/* Save transfer text: KOMI-<TAG>-SAVE-v1.<base64url(json)>.<fnv1a> */
+komiNG.pack=function(tag,obj){
+ var body=komiNG.b64e(JSON.stringify(obj));
+ return 'KOMI-'+tag+'-SAVE-v1.'+body+'.'+komiNG.fnv(body)};
+komiNG.unpack=function(tag,text){
+ text=String(text||'').replace(/\s+/g,'');
+ if(!text)return {ok:false,msg:'文字列が空だよ'};
+ var m=text.match(/^KOMI-([A-Z]+)-SAVE-v(\d+)\.([A-Za-z0-9_-]+)\.([0-9a-f]{8})$/);
+ if(!m)return {ok:false,msg:'形式が違うよ（KOMI-'+tag+'-SAVE-v1.… の文字列を貼ってね）'};
+ if(m[1]!==tag)return {ok:false,msg:'別のゲームのセーブ文字列だよ'};
+ if(m[2]!=='1')return {ok:false,msg:'対応していないバージョン（v'+m[2]+'）だよ'};
+ if(komiNG.fnv(m[3])!==m[4])
+  return {ok:false,msg:'チェックサム不一致。文字列が壊れているか途中で切れているよ'};
+ var obj=null;
+ try{obj=JSON.parse(komiNG.b64d(m[3]))}catch(e){
+  return {ok:false,msg:'中身を読み取れなかったよ（破損）'}}
+ if(!obj||typeof obj!=='object'||obj.v!==1)
+  return {ok:false,msg:'中身のバージョンが合わないよ'};
+ return {ok:true,obj:obj}};
+komiNG.download=function(name,text){
+ try{
+  var blob=new Blob([text],{type:'text/plain;charset=utf-8'});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');a.href=url;a.download=name;
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
+  setTimeout(function(){URL.revokeObjectURL(url)},4000);
+  return true;
+ }catch(e){return false}};
+window.__ng=komiNG;
+
+komiNG.BEST_KEY='digShopBestV1';
+komiNG.digBest=function(){return komiNG.bestLoad(komiNG.BEST_KEY)};
+komiNG.digBestLine=function(b){
+ if(!b||!komiNG.num(b.plays))return '自己ベスト: まだ記録なし（10日間を終えると記録されるよ）';
+ return '自己ベスト: 最高所持金 '+fmt(komiNG.num(b.bestGold))+'G ／ クリア '
+  +komiNG.num(b.clears)+'回（'+komiNG.num(b.plays)+'回挑戦） ／ 最高深度 '
+  +komiNG.num(b.bestDepth)+'m ／ 図鑑最大 '+komiNG.num(b.bestCodex)+'種'};
+komiNG.digBestHTML=function(){
+ return '<p style="font-size:calc(13px*var(--txt,1));opacity:.92">'
+  +komiNG.esc(komiNG.digBestLine(komiNG.digBest()))+'</p>'};
+komiNG.digResultHTML=function(win,record){
+ var found=Object.keys(G.records.found).length;
+ var b=komiNG.digBest();
+ if(record){
+  b.plays=komiNG.num(b.plays)+1;
+  if(win)b.clears=komiNG.num(b.clears)+1;
+  b.bestGold=Math.max(komiNG.num(b.bestGold),G.gold);
+  b.bestDepth=Math.max(komiNG.num(b.bestDepth),G.records.maxDepth);
+  b.bestCodex=Math.max(komiNG.num(b.bestCodex),found);
+  komiNG.bestSave(komiNG.BEST_KEY,b);
+ }
+ var text='【掘って売る店】'+(win
+   ?'10日間で借金返済！所持金 '+fmt(G.gold)+'G（目標'+fmt(GOAL)+'G）'
+   :'期限切れ…所持金 '+fmt(G.gold)+'G（目標'+fmt(GOAL)+'G）')
+  +'\n累計売上 '+fmt(G.records.totalSales)+'G／売却 '+G.records.sold
+  +'点／最高売却額 '+fmt(G.records.bestSale)+'G'
+  +'\n到達深度 '+G.records.maxDepth+'m／図鑑 '+found+'/'+META.goods.length
+  +'種／評判 '+G.rep+' #komiのゲーム置き場';
+ return komiNG.resultHTML(text,komiNG.digBestLine(b),'bigbtn sub')};
+
 /* ---------- title ---------- */
 function showTitle(){
  G.phase='title';showStage('overlay');renderHUD();
@@ -728,7 +847,7 @@ function showTitle(){
   '<h1>掘って売る店</h1>'+
   '<p>昼は地下を掘ってお宝を拾い、夜は店で値付けして売る。<br>'+
   '借金 <b style="color:#ffd76a">'+fmt(GOAL)+'G</b> を <b style="color:#ffd76a">'+DAYS+'日間</b> で返済せよ！<br>'+
-  '深く掘るほどレアなお宝…ただし魔物と落盤に注意。</p>';
+  '深く掘るほどレアなお宝…ただし魔物と落盤に注意。</p>'+komiNG.digBestHTML();
  setPhaseUI('掘って売る店','採掘 × 経営ローグライト');
  $('content').innerHTML='<div class="log"><div>⛏ 掘る → 🔍 鑑定 → 🏪 売る → 🔨 強化、の1日ループ</div>'+
   '<div>値付けが高すぎると客が怒って評判が下がる。安すぎると損をする。</div></div>';
@@ -1495,7 +1614,8 @@ function showEnding(){
   '<p>'+(win?'見事 '+fmt(G.gold)+'G を稼ぎ、借金を返し切った！店は今日も大繁盛だ。':
     fmt(G.gold)+'G まで稼いだが、'+fmt(GOAL)+'G には届かなかった…')+'<br>'+
   '累計売上 '+fmt(G.records.totalSales)+'G ／ 売却 '+G.records.sold+'点 ／ 最高売却額 '+fmt(G.records.bestSale)+'G<br>'+
-  '到達深度 '+G.records.maxDepth+'m ／ 図鑑 '+found+'/'+META.goods.length+'種 ／ 評判 '+G.rep+'</p>';
+  '到達深度 '+G.records.maxDepth+'m ／ 図鑑 '+found+'/'+META.goods.length+'種 ／ 評判 '+G.rep+'</p>'
+  +komiNG.digResultHTML(win,!G.endedLogged);
  setPhaseUI(win?'🎉 クリア！':'💸 ゲームオーバー',
   win?'無限営業でさらに深く掘り続けられる':'もう一度挑戦しよう');
  $('content').innerHTML='<div class="log">'+G.log.slice(0,8).map(function(t){
@@ -1519,6 +1639,7 @@ function showEnding(){
  b3.textContent='タイトルへ';
  b3.onclick=function(){showTitle()};
  acts.appendChild(b3);
+ komiNG.bindCopy(document);
  if(!G.endedLogged){G.endedLogged=true;
   addLog(win?'借金返済クリア！':'期限切れ（'+fmt(G.gold)+'G）');}
  saveGame();renderHUD();

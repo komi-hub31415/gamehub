@@ -1181,6 +1181,8 @@ function refreshOffers(){
  }
 }
 function doAcceptQuest(i){
+ if(window.__ng&&komiNG.dailyCond()==='noquest')
+  return {ok:false,msg:'日替わり条件「依頼受注禁止」だよ'};
  var q=G.questOffers[i];if(!q)return {ok:false};
  if(G.quests.length>=MAX_QUESTS)return {ok:false,msg:'依頼は最大'+MAX_QUESTS+'件'};
  if(G.day<(G.questCooldownUntil||0))
@@ -1583,6 +1585,8 @@ function startTravel(dest){
    (hops + cargo volume/value + party size). Food and wages still apply
    for the travel days, ambush chance is less than half, no boss. */
 function startExpress(dest){
+ if(window.__ng&&komiNG.dailyCond()==='noexpress')
+  return {ok:false,msg:'日替わり条件「急行便禁止」だよ'};
  if(phase!=='town'&&phase!=='map')return {ok:false,msg:'今は移動できない'};
  var q=expressQuote(dest);
  if(!q.ok)return q;
@@ -1738,7 +1742,8 @@ function doDayJob(){
 /* ============ save / load ============ */
 function saveGame(){
  try{
-  storeSet(SAVEKEY,JSON.stringify({G:G,phase:phase==='ending'?'ending':'town'}));
+  var key=(window.__ng&&komiNG.isDaily())?komiNG.DAILY_KEY:SAVEKEY;
+  storeSet(key,JSON.stringify({G:G,phase:phase==='ending'?'ending':'town'}));
  }catch(e){}
 }
 function numOr(v,d){return (typeof v==='number'&&isFinite(v))?v:d}
@@ -1950,6 +1955,7 @@ function renderHUD(){
 function renderSide(){
  var el=$('sideInfo');if(!el||!G)return;
  var html='<h3>'+esc(TOWNS[G.town].name)+'（'+TOWNS[G.town].type+'）</h3>';
+ if(window.__ng&&komiNG.isDaily())html+='<div class="kv"><span>📅 日替わり '+esc(G.dailyChallenge.date)+'</span><b>'+esc(G.dailyChallenge.label)+'</b></div>';
  html+='<div class="kv"><span>特産</span><b>'+GOODS[GIDX[TOWNS[G.town].spec]].name+'</b></div>';
  html+='<div class="kv"><span>需要</span><b>'+GOODS[GIDX[TOWNS[G.town].dem]].name+'</b></div>';
  html+='<div class="kv"><span>戦闘力</span><b>'+partyPower()+'</b></div>';
@@ -2748,7 +2754,8 @@ function settingsHTML(){
   '<div class="kv"><span>音</span><button class="sbtn" id="mMute">'+
   (settings.mute?'🔇 ミュート中':'🔊 鳴らす')+'</button></div>'+
   '<div class="kv"><span>セーブデータ</span><button class="sbtn" id="mResetSave">削除する</button></div>'+
-  '</div><div class="acts"><button class="bigbtn sub" id="mSetDefault">初期値に戻す</button>'+
+  '</div>'+komiNG.caravanSettingsHTML()+
+  '<div class="acts"><button class="bigbtn sub" id="mSetDefault">初期値に戻す</button>'+
   '<button class="bigbtn" id="mClose">閉じる</button></div>';
 }
 function bindSettings(){
@@ -2768,6 +2775,7 @@ function bindSettings(){
   if(confirm('セーブデータを削除しますか？')){clearSave();toast('セーブを削除した');hideModal();
    if(phase==='title')renderTitle()}};
  $('mClose').onclick=function(){hideModal();render()};
+ komiNG.bindCaravanSettings();
 }
 function helpHTML(){
  return '<h2>❓ 遊び方</h2><div class="body">'+
@@ -2791,6 +2799,266 @@ $('btnLedger').onclick=function(){if(!G)return;showModal(ledgerHTML());
  $('mClose').onclick=hideModal};
 $('btnHelp').onclick=function(){showModal(helpHTML());$('mClose').onclick=hideModal};
 $('btnSettings').onclick=function(){showModal(settingsHTML());bindSettings()};
+
+
+/* ===== komiNG: result copy / self-best / save transfer (2026-12-22) =====
+   Best records live in their own storage keys (never inside the game
+   save), so old/broken saves cannot break them and vice versa. */
+var komiNG={lastResultText:''};
+komiNG.esc=function(t){return String(t==null?'':t).replace(/&/g,'&amp;')
+ .replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')};
+komiNG.num=function(v){return (typeof v==='number'&&isFinite(v))?v:0};
+komiNG.bestLoad=function(key){
+ try{var b=JSON.parse((storeGet(key))||'null');
+  return (b&&typeof b==='object'&&!Array.isArray(b))?b:{}}catch(e){return {}}};
+komiNG.bestSave=function(key,b){try{storeSet(key,JSON.stringify(b))}catch(e){}};
+komiNG.copy=function(text,btn){
+ function done(ok){if(!btn)return;
+  var o=btn.getAttribute('data-label')||btn.textContent;
+  btn.setAttribute('data-label',o);
+  btn.textContent=ok?'コピーしたよ！':'下の文を選択してコピーしてね';
+  setTimeout(function(){btn.textContent=o},2400)}
+ function fallback(){try{
+   var ta=document.createElement('textarea');ta.value=text;
+   ta.style.position='fixed';ta.style.top='0';ta.style.opacity='0';
+   document.body.appendChild(ta);ta.focus();ta.select();
+   try{ta.setSelectionRange(0,text.length)}catch(e){}
+   var ok=!!(document.execCommand&&document.execCommand('copy'));
+   document.body.removeChild(ta);done(ok);
+  }catch(e){done(false)}}
+ try{
+  if(navigator.clipboard&&navigator.clipboard.writeText&&window.isSecureContext){
+   navigator.clipboard.writeText(text).then(function(){done(true)},fallback);
+  }else fallback();
+ }catch(e){fallback()}};
+komiNG.resultHTML=function(text,bestLine,btnCls){
+ komiNG.lastResultText=text;
+ return '<div class="komiNG-result" style="margin:10px auto;max-width:520px;text-align:left">'
+ +'<textarea readonly rows="3" class="komiNG-text" aria-label="結果テキスト" '
+ +'style="width:100%;box-sizing:border-box;resize:vertical;border-radius:10px;'
+ +'padding:8px;font-size:calc(13px*var(--txt,1));line-height:1.5">'
+ +komiNG.esc(text)+'</textarea>'
+ +(bestLine?'<div style="font-size:calc(13px*var(--txt,1));margin:6px 2px">'
+   +komiNG.esc(bestLine)+'</div>':'')
+ +'<button type="button" class="'+btnCls+' komiNG-copy">📋 結果をコピー</button></div>'};
+komiNG.bindCopy=function(root){
+ var scope=root||document;
+ Array.prototype.forEach.call(scope.querySelectorAll('.komiNG-result'),function(box){
+  var btn=box.querySelector('.komiNG-copy'),ta=box.querySelector('.komiNG-text');
+  if(btn&&ta&&!btn.getAttribute('data-bound')){
+   btn.setAttribute('data-bound','1');
+   btn.onclick=function(){komiNG.copy(ta.value,btn)};
+   ta.onclick=function(){ta.select()};
+  }});};
+komiNG.fnv=function(str){var h=0x811c9dc5;
+ for(var i=0;i<str.length;i++){h^=str.charCodeAt(i);
+  h=Math.imul(h,0x01000193)>>>0}
+ return ('0000000'+h.toString(16)).slice(-8)};
+komiNG.b64e=function(str){
+ return btoa(unescape(encodeURIComponent(str)))
+  .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+komiNG.b64d=function(s){s=String(s).replace(/-/g,'+').replace(/_/g,'/');
+ while(s.length%4)s+='=';return decodeURIComponent(escape(atob(s)))};
+/* Save transfer text: KOMI-<TAG>-SAVE-v1.<base64url(json)>.<fnv1a> */
+komiNG.pack=function(tag,obj){
+ var body=komiNG.b64e(JSON.stringify(obj));
+ return 'KOMI-'+tag+'-SAVE-v1.'+body+'.'+komiNG.fnv(body)};
+komiNG.unpack=function(tag,text){
+ text=String(text||'').replace(/\s+/g,'');
+ if(!text)return {ok:false,msg:'文字列が空だよ'};
+ var m=text.match(/^KOMI-([A-Z]+)-SAVE-v(\d+)\.([A-Za-z0-9_-]+)\.([0-9a-f]{8})$/);
+ if(!m)return {ok:false,msg:'形式が違うよ（KOMI-'+tag+'-SAVE-v1.… の文字列を貼ってね）'};
+ if(m[1]!==tag)return {ok:false,msg:'別のゲームのセーブ文字列だよ'};
+ if(m[2]!=='1')return {ok:false,msg:'対応していないバージョン（v'+m[2]+'）だよ'};
+ if(komiNG.fnv(m[3])!==m[4])
+  return {ok:false,msg:'チェックサム不一致。文字列が壊れているか途中で切れているよ'};
+ var obj=null;
+ try{obj=JSON.parse(komiNG.b64d(m[3]))}catch(e){
+  return {ok:false,msg:'中身を読み取れなかったよ（破損）'}}
+ if(!obj||typeof obj!=='object'||obj.v!==1)
+  return {ok:false,msg:'中身のバージョンが合わないよ'};
+ return {ok:true,obj:obj}};
+komiNG.download=function(name,text){
+ try{
+  var blob=new Blob([text],{type:'text/plain;charset=utf-8'});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');a.href=url;a.download=name;
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
+  setTimeout(function(){URL.revokeObjectURL(url)},4000);
+  return true;
+ }catch(e){return false}};
+window.__ng=komiNG;
+
+komiNG.BEST_KEY='caravanBestV1';
+komiNG.DAILY_KEY='caravanDailyV1';
+komiNG.DAILY_BEST_KEY='caravanDailyBestV1';
+komiNG.isDaily=function(){return !!(G&&G.dailyChallenge&&G.dailyChallenge.date)};
+komiNG.dailyCond=function(){return komiNG.isDaily()?G.dailyChallenge.cond:null};
+komiNG.todayStr=function(d){d=d||new Date();
+ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)
+  +'-'+('0'+d.getDate()).slice(-2)};
+komiNG.DAILY_CONDS=[
+ {id:'lowfund',label:'資金半分スタート（600G）'},
+ {id:'noquest',label:'依頼受注禁止'},
+ {id:'noexpress',label:'急行便禁止'}];
+komiNG.dailyInfo=function(dateStr){
+ dateStr=dateStr||komiNG.todayStr();
+ var p=dateStr.split('-');
+ var epochDay=Math.floor(Date.UTC(+p[0],+p[1]-1,+p[2])/86400000);
+ var cond=komiNG.DAILY_CONDS[((epochDay%3)+3)%3];
+ return {date:dateStr,cond:cond.id,label:cond.label,
+  seed:parseInt(komiNG.fnv('caravan-daily-'+dateStr),16)%1000000000};};
+komiNG.loadDaily=function(){
+ try{var s=JSON.parse(storeGet(komiNG.DAILY_KEY)||'null');
+  if(!s||!s.G)return null;
+  s.G=normalizeState(s.G);if(!s.G)return null;
+  if(!s.G.dailyChallenge||!s.G.dailyChallenge.date)return null;
+  if(s.phase!=='ending')s.phase='town';
+  return s}catch(e){return null}};
+komiNG.startDailyFresh=function(info){
+ newGame(info.seed);
+ if(info.cond==='lowfund')G.gold=600;
+ G.dailyChallenge={date:info.date,cond:info.cond,label:info.label};
+ phase='town';tab='market';selectedDest=null;leaderMood='idle';
+ saveGame(); /* guarded: writes the daily key, never the normal save */
+ render();
+ toast('📅 日替わり '+info.date+'「'+info.label+'」出発！');};
+komiNG.startDaily=function(){
+ var info=komiNG.dailyInfo();
+ var ex=komiNG.loadDaily();
+ if(ex&&ex.G.dailyChallenge.date===info.date){
+  if(ex.G.over){
+   if(!confirm('今日の日替わりは終了済みだよ。同じ条件で最初からやり直す？\n（通常セーブには影響しないよ）'))return;
+  }else if(confirm('今日の日替わり「'+info.label+'」の続き（'
+    +displayDay(ex.G.day,ex.G.endless)+'日目）があるよ。続きから再開する？\n'
+    +'キャンセルを選ぶと最初からやり直すよ')){
+   G=ex.G;phase=G.over?'ending':'town';tab='market';leaderMood='idle';
+   refreshOffers();refreshCandidates();
+   if(phase==='ending')renderEnding();else render();
+   toast('📅 日替わりの続きから再開');
+   return;
+  }
+ }
+ komiNG.startDailyFresh(info);};
+komiNG.froBest=function(){return komiNG.bestLoad(komiNG.BEST_KEY)};
+komiNG.froBestLine=function(b){
+ if(!b||!komiNG.num(b.plays))return '自己ベスト: まだ記録なし';
+ return '自己ベスト: 最高資産 '+fmt(komiNG.num(b.bestAsset))+'G（成績'
+  +gradeOf(komiNG.num(b.bestAsset))+'）／ クリア '+komiNG.num(b.clears)
+  +'回（'+komiNG.num(b.plays)+'回挑戦）'};
+komiNG.froBestHTML=function(){
+ return '<p style="font-size:calc(13px*var(--txt,1));opacity:.92">'
+  +komiNG.esc(komiNG.froBestLine(komiNG.froBest()))+'</p>'};
+komiNG.froDailyButtonLabel=function(){
+ var info=komiNG.dailyInfo();
+ var md=(+info.date.slice(5,7))+'/'+(+info.date.slice(8,10));
+ return '📅 日替わりチャレンジ（'+md+'・'+info.label+'）';};
+komiNG.froRecordEnding=function(a){
+ var key=G.seed+'|'+a+'|'+G.stats.trades+'|'+G.stats.questsDone
+  +'|'+G.stats.distance+'|'+(G.cleared?1:0);
+ if(komiNG.isDaily()){
+  var all=komiNG.bestLoad(komiNG.DAILY_BEST_KEY);
+  if(!all.byDate||typeof all.byDate!=='object')all.byDate={};
+  var d=all.byDate[G.dailyChallenge.date]||{};
+  if(d.lastKey!==key){
+   d.plays=komiNG.num(d.plays)+1;
+   if(G.cleared)d.clears=komiNG.num(d.clears)+1;
+   d.bestAsset=Math.max(komiNG.num(d.bestAsset),a);
+   d.lastKey=key;all.byDate[G.dailyChallenge.date]=d;
+   komiNG.bestSave(komiNG.DAILY_BEST_KEY,all);
+  }
+  return '今日の日替わり自己ベスト: 最高資産 '+fmt(komiNG.num(d.bestAsset))
+   +'G ／ クリア '+komiNG.num(d.clears)+'回（'+komiNG.num(d.plays)+'回挑戦）';
+ }
+ var b=komiNG.froBest();
+ if(b.lastKey!==key){
+  b.plays=komiNG.num(b.plays)+1;
+  if(G.cleared)b.clears=komiNG.num(b.clears)+1;
+  b.bestAsset=Math.max(komiNG.num(b.bestAsset),a);
+  b.lastKey=key;komiNG.bestSave(komiNG.BEST_KEY,b);
+ }
+ return komiNG.froBestLine(b);};
+komiNG.froResultHTML=function(a){
+ var bestLine=komiNG.froRecordEnding(a);
+ var head=komiNG.isDaily()
+  ?'【辺境商隊・日替わり'+G.dailyChallenge.date+'】条件「'
+    +G.dailyChallenge.label+'」'
+  :'【辺境商隊】30日間の旅';
+ var text=head+(G.cleared?' 目標達成！':' 期限切れ…')
+  +'資産 '+fmt(a)+'G（目標'+fmt(GOAL)+'G）成績'+gradeOf(a)
+  +'\n訪れた地 '+G.visited.length+'/'+TOWNS.length+'・依頼達成 '
+  +G.stats.questsDone+'件・最高利益 '+fmt(G.stats.bestProfit)+'G'
+  +'\n'+bestLine+' #komiのゲーム置き場';
+ return komiNG.resultHTML(text,bestLine,'bigbtn sub')};
+/* ---- save export / import (normal save only) ---- */
+komiNG.caravanExport=function(){
+ if(komiNG.isDaily())
+  return {ok:false,msg:'日替わり中は通常セーブを書き出せないよ。タイトルに戻ってから試してね'};
+ if(G&&phase!=='title')saveGame();
+ var s=loadSave();
+ if(!s)return {ok:false,msg:'書き出せるセーブがないよ'};
+ return {ok:true,text:komiNG.pack('CARAVAN',{v:1,save:s}),
+  info:displayDay(s.G.day,s.G.endless)+'日目・資産'+fmt(assetOf(s.G))+'G'};};
+komiNG.caravanImport=function(text){
+ var r=komiNG.unpack('CARAVAN',text);
+ if(!r.ok)return r;
+ var s=r.obj.save;
+ if(!s||typeof s!=='object'||!s.G)
+  return {ok:false,msg:'中身がセーブデータの形をしていないよ'};
+ var g=null;
+ try{g=normalizeState(JSON.parse(JSON.stringify(s.G)))}catch(e){g=null}
+ if(!g)return {ok:false,msg:'セーブの中身が壊れていて読み込めないよ'};
+ if(g.dailyChallenge)delete g.dailyChallenge;
+ return {ok:true,save:{G:g,phase:s.phase==='ending'?'ending':'town'},
+  info:displayDay(g.day,g.endless)+'日目・資産'+fmt(assetOf(g))+'G'};};
+komiNG.caravanSettingsHTML=function(){
+ return '<div class="body" style="margin-top:12px;border-top:2px dashed rgba(0,0,0,.25);padding-top:10px">'
+ +'<div class="kv"><span>セーブ書き出し／読み込み</span></div>'
+ +'<div style="font-size:calc(12.5px*var(--txt,1));line-height:1.5">'
+ +'書き出し文字列をコピー or ファイル保存して、別の端末・ブラウザで読み込めるよ。'
+ +'読み込みは今の通常セーブを上書きする（確認あり）。壊れた文字列は弾くよ。</div>'
+ +'<textarea id="ngExportText" readonly rows="3" placeholder="「書き出す」を押すとここに出るよ" '
+ +'style="width:100%;box-sizing:border-box;margin-top:6px;border-radius:10px;padding:8px;'
+ +'font-size:calc(12px*var(--txt,1));word-break:break-all"></textarea>'
+ +'<div class="acts" style="margin-top:6px">'
+ +'<button class="bigbtn sub" id="ngBtnExport">書き出す</button>'
+ +'<button class="bigbtn sub" id="ngBtnCopyExport">コピー</button>'
+ +'<button class="bigbtn sub" id="ngBtnDlExport">ファイル保存</button></div>'
+ +'<textarea id="ngImportText" rows="3" placeholder="読み込む文字列をここに貼ってね" '
+ +'style="width:100%;box-sizing:border-box;margin-top:10px;border-radius:10px;padding:8px;'
+ +'font-size:calc(12px*var(--txt,1));word-break:break-all"></textarea>'
+ +'<div class="acts" style="margin-top:6px">'
+ +'<button class="bigbtn" id="ngBtnImport">読み込む（上書き）</button></div>'
+ +'<div id="ngSaveMsg" style="font-size:calc(12.5px*var(--txt,1));margin-top:6px"></div>'
+ +'</div>';};
+komiNG.bindCaravanSettings=function(){
+ var msg=function(t){var el=$('ngSaveMsg');if(el)el.textContent=t};
+ var be=$('ngBtnExport');if(!be)return;
+ be.onclick=function(){
+  var r=komiNG.caravanExport();
+  if(!r.ok){msg(r.msg);return}
+  $('ngExportText').value=r.text;
+  msg('書き出したよ（'+r.info+'）。コピーかファイル保存してね');};
+ $('ngBtnCopyExport').onclick=function(){
+  var v=$('ngExportText').value;
+  if(!v){msg('先に「書き出す」を押してね');return}
+  komiNG.copy(v,this);};
+ $('ngBtnDlExport').onclick=function(){
+  var v=$('ngExportText').value;
+  if(!v){msg('先に「書き出す」を押してね');return}
+  msg(komiNG.download('henkyo-shoutai-save.txt',v)
+   ?'ファイルに保存したよ':'ファイル保存できなかった。コピーを使ってね');};
+ $('ngBtnImport').onclick=function(){
+  var r=komiNG.caravanImport($('ngImportText').value);
+  if(!r.ok){msg('読み込めなかった: '+r.msg+'（今のセーブはそのまま）');return}
+  if(!confirm('このセーブ（'+r.info+'）で今の通常セーブを上書きする？'))return;
+  storeSet(SAVEKEY,JSON.stringify(r.save));
+  G=r.save.G;phase=G.over?'ending':'town';tab='market';leaderMood='idle';
+  selectedDest=null;pendingEvent=null;travelCtx=null;
+  refreshOffers();refreshCandidates();
+  hideModal();
+  if(phase==='ending')renderEnding();else render();
+  toast('セーブを読み込んだよ（'+r.info+'）');};};
 
 /* ============ title / ending ============ */
 function renderTitle(){
@@ -2822,7 +3090,9 @@ function renderTitle(){
     '続きから（'+displayDay(save.G.day,save.G.endless)+'日目・資産'+
     fmt(assetOf(save.G))+'G）</button>':'')+
   '<button class="bigbtn'+(save?' sub':'')+'" id="btnNew">はじめから</button>'+
-  '<button class="bigbtn sub" id="btnTitleHelp">遊び方</button></div>';
+  '<button class="bigbtn sub" id="btnDaily">'+komiNG.froDailyButtonLabel()+'</button>'+
+  '<button class="bigbtn sub" id="btnTitleHelp">遊び方</button></div>'+
+  komiNG.froBestHTML();
  var bn=$('btnNew');
  if(bn)bn.onclick=function(){startNewGame((Math.random()*1e9)|0)};
  var bc=$('btnContinue');
@@ -2840,6 +3110,7 @@ function renderTitle(){
  };
  $('btnTitleHelp').onclick=function(){showModal(helpHTML());
   $('mClose').onclick=hideModal};
+ var bd=$('btnDaily');if(bd)bd.onclick=function(){komiNG.startDaily()};
  renderHUD();
 }
 function startNewGame(seed){
@@ -2873,17 +3144,22 @@ function renderEnding(){
   '<p>30日間の旅の記録<br>資産 <b>'+fmt(a)+'G</b>（目標 '+fmt(GOAL)+'G）　成績 <b>'+
   gradeOf(a)+'</b><br>訪れた地 '+G.visited.length+'/'+TOWNS.length+
   '・依頼達成 '+G.stats.questsDone+'件・最高利益 '+fmt(G.stats.bestProfit)+'G</p>'+
+  komiNG.froResultHTML(a)+
   '<div class="acts">'+
-  (G.cleared?'<button class="bigbtn" id="btnEndless">'+imgTag('ui_sparkle')+
+  ((G.cleared&&!komiNG.isDaily())?'<button class="bigbtn" id="btnEndless">'+imgTag('ui_sparkle')+
     '無限旅モードへ</button>':'')+
-  '<button class="bigbtn'+(G.cleared?' sub':'')+'" id="btnRetry">もう一度旅立つ</button>'+
+  '<button class="bigbtn'+(G.cleared?' sub':'')+'" id="btnRetry">'
+    +(komiNG.isDaily()?'同じ条件でもう一度':'もう一度旅立つ')+'</button>'+
   '<button class="bigbtn sub" id="btnToTitle">タイトルへ</button></div>';
  var be=$('btnEndless');
  if(be)be.onclick=function(){
   G.endless=true;G.over=false;phase='town';leaderMood='idle';
   saveGame();render();toast('無限旅モード開始！');
  };
- $('btnRetry').onclick=function(){startNewGame((Math.random()*1e9)|0)};
+ komiNG.bindCopy(document);
+ $('btnRetry').onclick=function(){
+  if(komiNG.isDaily())komiNG.startDailyFresh(komiNG.dailyInfo(G.dailyChallenge.date));
+  else startNewGame((Math.random()*1e9)|0)};
  $('btnToTitle').onclick=function(){renderTitle()};
  renderHUD();
 }
@@ -2915,7 +3191,8 @@ window.__game={
    power:partyPower(),rep:G.rep,comps:G.comps.slice(),up:Object.assign({},G.up),
    inv:JSON.parse(JSON.stringify(G.inv)),quests:G.quests.length,
    questOffers:G.questOffers.length,candidates:G.candidates.slice(),
-   endless:G.endless,over:G.over,cleared:G.cleared,
+   endless:G.endless,over:G.over,cleared:G.cleared,seed:G.seed,
+   daily:G.dailyChallenge||null,
    pendingEvent:pendingEvent?{type:pendingEvent.type,
      enemy:pendingEvent.enemy.name,power:pendingEvent.enemy.power,
      winProb:winProb(pendingEvent.enemy),fleeProb:fleeProb(pendingEvent.enemy)}:null,
