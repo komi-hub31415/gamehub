@@ -165,6 +165,14 @@ canvas#game{height:clamp(240px,54dvh,560px)!important}
 @media (max-height:500px){canvas#game{height:min(284px,72dvh)!important}}
 @media (min-width:1000px){canvas#game{height:clamp(400px,68dvh,760px)!important}}
 html.komi-ui-small #hd2dCamBar,html.komi-ui-large #hd2dCamBar{flex-wrap:wrap;max-width:calc(96vw/var(--komi-ui-scale,1))}
+/* komi-uiscale-patch3 */
+html body #hd2dMapWrap canvas#game,html body.ui-mobile #hd2dMapWrap canvas#game,html body.ui-pc #hd2dMapWrap canvas#game{height:clamp(240px,54dvh,560px)!important}
+@media (max-width:380px){html body #hd2dMapWrap canvas#game,html body.ui-mobile #hd2dMapWrap canvas#game{height:clamp(220px,46dvh,520px)!important}}
+@media (max-height:500px){html body #hd2dMapWrap canvas#game,html body.ui-mobile #hd2dMapWrap canvas#game,html body.ui-pc #hd2dMapWrap canvas#game{height:min(284px,72dvh)!important}}
+@media (min-width:1000px){html body #hd2dMapWrap canvas#game,html body.ui-pc #hd2dMapWrap canvas#game{height:clamp(400px,68dvh,760px)!important}}
+html.komi-ui-small #hd2dCamBar,html.komi-ui-large #hd2dCamBar{flex-wrap:wrap!important;width:100%!important;max-width:calc(96vw/var(--komi-ui-scale,1));box-sizing:border-box;overflow-x:visible!important}
+/* komi-uiscale-patch5 */
+#hd2dCamBar{flex-wrap:wrap!important;width:100%!important;max-width:100%;box-sizing:border-box;overflow-x:visible!important}
 #komiUiBtn{position:fixed;right:6px;top:46%;z-index:2147483645;min-width:54px;min-height:40px;padding:6px 8px;border-radius:999px;border:1px solid #00c9a7;background:rgba(8,20,28,.94);color:#e2f4ef;font:700 13px/1.2 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;opacity:.88;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.45);touch-action:manipulation}
 #komiUiBtn:active{opacity:1}
 #komiUiPanel{position:fixed;right:8px;top:50%;transform:translateY(-50%);z-index:2147483646;width:min(300px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow-y:auto;box-sizing:border-box;padding:14px 16px;border-radius:14px;border:1px solid #00c9a7;background:rgba(8,20,28,.94);color:#e2f4ef;font:400 14px/1.5 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;box-shadow:0 10px 34px rgba(0,0,0,.6);display:none}
@@ -180,7 +188,7 @@ html.komi-ui-small #hd2dCamBar,html.komi-ui-large #hd2dCamBar{flex-wrap:wrap;max
 </style>
 <script id="komi-uiscale">
 (function(){"use strict";
-var CFG={"key": "komi_uiscale_shinsou_v1", "selectors": ["body>header", "#mainGrid>section>*:not(#hd2dMapWrap)", "#hd2dMapWrap>div", "#mobileTabs", "#mainGrid>aside", "#bottomPanels", ".full-modal", "#overlay"], "canvasId": "game", "dynamicBody": true};
+var CFG={"key": "komi_uiscale_shinsou_v1", "selectors": ["body>header", "#mainGrid>section>*:not(.arena)","#mainGrid .arena>*:not(#hd2dMapWrap)", "#hd2dMapWrap>div", "#mobileTabs", "#mainGrid>aside", "#bottomPanels", ".full-modal", "#overlay"], "canvasId": "game", "dynamicBody": true};
 var mem=null,scale=1;
 function clamp(v){v=parseFloat(v);if(!isFinite(v))return 1;return Math.min(1.6,Math.max(0.4,v));}
 function readSaved(){try{var v=localStorage.getItem(CFG.key);return v==null?null:clamp(v);}catch(e){return mem;}}
